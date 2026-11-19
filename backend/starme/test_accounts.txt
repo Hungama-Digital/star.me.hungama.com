@@ -1,0 +1,18 @@
+# StarME test accounts (Requirement 18 of the QC console review, 19/11/2026).
+# One tester_reference per line. Orders and artwork made by these accounts are
+# tagged "Test": hidden by default in the Ops CMS and left out of every figure.
+# Versioned here on purpose: a change is a commit, with its reason in the log.
+QA-tester-01
+Amol-RMX3782
+open-device-0940fd5496d21694
+QA-tester-02
+QA-tester-04
+QA-device-1
+Amol-RMX3782-7day
+shared-staging-review
+shared-device-815a10682777969d
+demo-1-20260808
+device-fresh-2
+a2-verify
+a2-urls
+open-access

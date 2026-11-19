@@ -7,23 +7,28 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
-.t-dark{--bg:#0b0c0e;--surface:#131417;--border:#26282e;--line:#1c1e22;--text:#d0d3d8;--muted:#8a8f98;--graybg:#23252a;--gray:#c9ccd1;--ph:#1c1e23;--ctl:#2e3137;--th:#16171a;--hover:#191a1f;--accent:#7c6cf2;--link:#a99bff;--accbg:#221e3d;--acctext:#b4a8ff;--ink:#edeef0;--selbg:#2a2c33;--selbd:#4a4d57;--gbg:#12261a;--gfg:#4ade80;--abg:#2a2110;--afg:#fbbf24;--rbg:#2c1515;--rfg:#f87171;--rbd:#7f2a2a}
-.t-light{--bg:#fbfbfa;--surface:#ffffff;--border:#e9e9e7;--line:#f1f1ef;--text:#37352f;--muted:#6f6e69;--graybg:#f1f1ef;--gray:#37352f;--ph:#efefed;--ctl:#dcdcd8;--th:#fafaf9;--hover:#f7f7f5;--accent:#6a56e8;--link:#5b47e0;--accbg:#eeebfd;--acctext:#4c3bc4;--ink:#191919;--selbg:#191919;--selbd:#191919;--gbg:#e8f5ec;--gfg:#1f7a3d;--abg:#fdf3dc;--afg:#8a5a00;--rbg:#fde8e8;--rfg:#b42318;--rbd:#e9a3a3}
+/* Fast TV console brand (QC review Requirement 19): accent cyan #009CDB, Inter,
+   status green #22C55E / amber #F59E0B / red #EF4444, always with a text label.
+   Coloured fills carry near-black text so every label clears 4.5:1. */
+.t-dark{--bg:#0b0c0e;--surface:#131417;--border:#26282e;--line:#1c1e22;--text:#d0d3d8;--muted:#9aa0a8;--graybg:#23252a;--gray:#d0d3d8;--ph:#1c1e23;--ctl:#3a3d44;--th:#16171a;--hover:#191a1f;--link:#009CDB;--accbg:rgba(0,156,219,.16);--ink:#edeef0}
+.t-light{--bg:#fbfbfa;--surface:#ffffff;--border:#e4e4e2;--line:#efefed;--text:#37352f;--muted:#5f5e59;--graybg:#efefed;--gray:#37352f;--ph:#efefed;--ctl:#cfcfcb;--th:#fafaf9;--hover:#f5f5f3;--link:#191919;--accbg:rgba(0,156,219,.12);--ink:#191919}
+:root{--accent:#009CDB;--on:#0b0c0e;--green:#22C55E;--amber:#F59E0B;--red:#EF4444}
 *{box-sizing:border-box}
 [hidden]{display:none !important}
 body{margin:0;font-family:Inter,system-ui,sans-serif;font-size:14px}
-a{color:var(--link)}
+a{color:var(--link);text-decoration-color:var(--accent);text-underline-offset:3px}
 h1,h2{letter-spacing:-.02em;color:var(--ink);margin:0}
 h1{font-size:28px}h2{font-size:17px}
 .app{display:flex;flex-wrap:wrap;min-height:100vh;background:var(--bg);color:var(--text)}
 nav{flex:1 1 220px;max-width:100%;background:var(--surface);border-right:1px solid var(--border);padding:20px 12px;display:flex;flex-direction:column;gap:20px}
 nav .links{display:flex;flex-direction:column;gap:2px}
-nav .links a{display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:0 12px;border-radius:8px;color:var(--text);text-decoration:none}
+nav .links a{display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:0 12px;border-radius:8px;color:var(--text);text-decoration:none;border-left:3px solid transparent}
 nav .links a:hover{background:var(--hover)}
-nav .links a.on{background:var(--accbg);color:var(--ink);font-weight:600}
-main{flex:999 1 560px;min-width:0;padding:28px 32px 48px;display:flex;flex-direction:column;gap:20px}
-.logo{display:flex;gap:10px;align-items:center;padding:0 12px}
-.mark{width:28px;height:28px;border-radius:8px;background:#6a56e8;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700}
+nav .links a.on{background:var(--accbg);color:var(--ink);font-weight:600;border-left-color:var(--accent)}
+main{flex:999 1 560px;min-width:0;padding:28px 32px 48px;display:flex;flex-direction:column;gap:16px}
+#view{display:flex;flex-direction:column;gap:20px}
+.logo{display:flex;flex-direction:column;gap:6px;padding:0 12px}
+.logo img{height:26px;width:auto;align-self:flex-start}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;min-width:0}
 .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
 .grid2{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(380px,1fr))}
@@ -34,11 +39,11 @@ main{flex:999 1 560px;min-width:0;padding:28px 32px 48px;display:flex;flex-direc
 .between{justify-content:space-between}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--ctl);background:var(--surface);color:var(--ink);font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
 .btn:disabled{opacity:.45;cursor:not-allowed}
-.btn.pri{background:#6a56e8;border-color:#6a56e8;color:#fff}
-.btn.sel{background:var(--selbg);border-color:var(--selbd);color:#fff}
-.btn.bad{border-color:var(--rbd);color:var(--rfg)}
+.btn.pri,.btn.sel{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.btn.bad{border-color:var(--red);color:var(--ink)}
+.btn.sm{min-height:34px;padding:0 10px;font-size:13px}
 .pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
-.p-g{background:var(--gbg);color:var(--gfg)}.p-a{background:var(--abg);color:var(--afg)}.p-r{background:var(--rbg);color:var(--rfg)}.p-v{background:var(--accbg);color:var(--acctext)}.p-n{background:var(--graybg);color:var(--gray)}
+.p-g{background:var(--green);color:var(--on)}.p-a{background:var(--amber);color:var(--on)}.p-r{background:var(--red);color:var(--on)}.p-c{background:var(--accent);color:var(--on)}.p-n{background:var(--graybg);color:var(--gray)}
 .tblbox{overflow-x:auto}
 table{width:100%;border-collapse:collapse}
 th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:10px 12px;border-bottom:1px solid var(--border);background:var(--th);white-space:nowrap}
@@ -51,21 +56,27 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--hover)}
 .bars div{flex:1;background:var(--accent);border-radius:3px 3px 0 0;min-height:2px}
 input,select,textarea{min-height:44px;border:1px solid var(--ctl);background:var(--surface);color:var(--ink);border-radius:8px;padding:0 10px;font:inherit}
 textarea{padding:10px;width:100%}
-label.chk{display:flex;gap:10px;align-items:flex-start;min-height:40px;cursor:pointer}
-label.chk input{min-height:0;width:18px;height:18px;margin-top:2px;accent-color:#6a56e8}
+label.tog{display:inline-flex;gap:8px;align-items:center;cursor:pointer;min-height:44px}
+label.tog input{min-height:0;width:18px;height:18px;accent-color:var(--accent)}
 .mono{font-family:'JetBrains Mono',Menlo,monospace;font-size:12px}
 .seg{flex:1;min-height:40px;border:0;border-radius:8px;background:transparent;color:var(--muted);font:inherit;font-weight:600;cursor:pointer}
 .seg.on{background:var(--surface);color:var(--ink)}
 .cards{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
 .art{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:8px;background:var(--ph);display:block}
 video{width:100%;max-height:560px;background:#000;border-radius:8px}
-.err{background:var(--rbg);color:var(--rfg);border:1px solid var(--rbd);border-radius:8px;padding:12px}
+.err{background:var(--surface);color:var(--ink);border:1px solid var(--red);border-left:6px solid var(--red);border-radius:8px;padding:12px}
+.note{border:1px solid var(--border);border-left:6px solid var(--accent);border-radius:8px;padding:12px;background:var(--surface)}
+.chk{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.pf{display:flex;gap:4px}.pf button{min-height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--ctl);background:var(--surface);color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+.pf button.pass{background:var(--green);border-color:var(--green);color:var(--on)}.pf button.fail{background:var(--red);border-color:var(--red);color:var(--on)}
+.kbd{font-family:'JetBrains Mono',Menlo,monospace;font-size:11px;border:1px solid var(--ctl);border-radius:4px;padding:1px 5px;color:var(--muted)}
+.t-none{color:var(--ink);font-weight:600}
 </style>
 </head>
 <body>
 <div id="login" class="app t-dark" hidden style="align-items:center;justify-content:center;padding:16px">
 <form id="loginForm" class="card" style="width:100%;max-width:380px;display:flex;flex-direction:column;gap:14px">
-<div class="row"><span class="mark" aria-hidden="true">S</span><div><h1 style="font-size:22px">StarME Ops</h1><div class="muted">Sign in with your team account</div></div></div>
+<div class="logo" style="padding:0"><img class="brandlogo" alt="Hungama"><div><h1 style="font-size:22px">StarME Ops</h1><div class="muted">Sign in with your team account</div></div></div>
 <label style="display:flex;flex-direction:column;gap:6px">Email<input name="email" type="email" autocomplete="username" required></label>
 <label style="display:flex;flex-direction:column;gap:6px">Password<input name="password" type="password" autocomplete="current-password" required></label>
 <div id="loginErr" class="err" hidden></div>
@@ -75,7 +86,7 @@ video{width:100%;max-height:560px;background:#000;border-radius:8px}
 </div>
 <div id="app" class="app t-dark" hidden>
 <nav aria-label="Main">
-<div class="logo"><span class="mark" aria-hidden="true">S</span><div><div style="font-weight:700;color:var(--ink)">StarME Ops</div><div class="muted" style="font-size:12px">Backend console</div></div></div>
+<div class="logo"><img class="brandlogo" alt="Hungama"><div><div style="font-weight:700;color:var(--ink)">StarME Ops</div><div class="muted" style="font-size:12px">QC and backend console</div></div></div>
 <div class="links">
 <a href="#/overview" data-r="overview">Overview</a>
 <a href="#/entries" data-r="entries">Entries</a>
@@ -90,11 +101,11 @@ video{width:100%;max-height:560px;background:#000;border-radius:8px}
 </div>
 <div style="margin-top:auto;padding:0 12px;display:flex;flex-direction:column;gap:8px">
 <div><div id="meName" style="font-weight:600;color:var(--ink)"></div><div id="meRole" class="muted" style="font-size:12px"></div></div>
-<div class="row"><a href="#/password" style="font-size:13px">Change password</a><button class="btn" id="logout" style="min-height:36px;padding:0 10px;font-size:13px">Sign out</button></div>
+<div class="row"><a href="#/password" style="font-size:13px">Change password</a><button class="btn sm" id="logout">Sign out</button></div>
 </div>
 <div class="muted" style="padding:0 12px;font-size:11px">Office network / VPN only<br>Confidential | Hungama Digital Media Entertainment Pvt. Ltd.</div>
 </nav>
-<main id="view" aria-live="polite"></main>
+<main><div id="alerts" aria-live="polite"></div><div id="view" aria-live="polite"></div></main>
 </div>
 <script>
 'use strict';
@@ -104,27 +115,34 @@ const safeUrl = (u) => (/^https?:\/\//i.test(u || '') || /^\//.test(u || '') ? e
 const num = (n) => (n ?? 0).toLocaleString('en-IN');
 // Indian system: lakhs and crores once numbers get big.
 const big = (n) => n >= 1e7 ? (n / 1e7).toFixed(2) + ' Cr' : n >= 1e5 ? (n / 1e5).toFixed(2) + ' L' : num(n);
+const p2 = (x) => String(x).padStart(2, '0');
 const when = (iso) => {
   if (!iso) return '';
-  const d = new Date(iso), p = (x) => String(x).padStart(2, '0');
-  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  const d = new Date(iso);
+  return `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
 };
+const hhmm = (iso) => { const d = new Date(iso); return `${p2(d.getHours())}:${p2(d.getMinutes())}`; };
 const dur = (s) => s == null ? 'n/a' : s < 60 ? Math.round(s) + 's' : Math.floor(s / 60) + 'm ' + Math.round(s % 60) + 's';
 const STATUS = {
-  QUEUED: ['Queued', 'p-n'], FIRST_LOOK_RENDERING: ['First look rendering', 'p-v'], AWAITING_FIRST_LOOK: ['Waiting for user', 'p-n'],
-  RETAKE_REQUIRED: ['Retake asked', 'p-a'], FULL_RENDERING: ['Rendering', 'p-v'], AWAITING_QC: ['Awaiting QC', 'p-a'],
-  READY: ['Released', 'p-g'], FAILED: ['Failed', 'p-r'], CANCELED: ['Canceled', 'p-n'],
-  queued: ['Queued', 'p-n'], running: ['Generating', 'p-v'], succeeded: ['Released', 'p-g'], failed: ['Failed', 'p-r'],
+  QUEUED: ['Queued', 'p-n'], FIRST_LOOK_RENDERING: ['First look rendering', 'p-c'], AWAITING_FIRST_LOOK: ['Waiting for user', 'p-n'],
+  RETAKE_REQUIRED: ['Retake asked', 'p-a'], FULL_RENDERING: ['Rendering', 'p-c'], AWAITING_QC: ['In Review', 'p-a'],
+  READY: ['Released', 'p-g'], FAILED: ['Failed', 'p-r'], CANCELED: ['Cancelled', 'p-n'],
+  queued: ['Queued', 'p-n'], running: ['Generating', 'p-c'], succeeded: ['Released', 'p-g'], failed: ['Failed', 'p-r'],
+  REVIEW: ['In Review', 'p-a'], RENDERING: ['Re-rendering', 'p-c'], SIGNED_OFF: ['Signed off', 'p-g'], CANCELLED: ['Cancelled', 'p-n'],
 };
 const pill = (s, detail) => {
   if (s === 'failed' && /^Taken down/.test(detail || '')) return '<span class="pill p-r">Taken down</span>';
   const [label, cls] = STATUS[s] || [s, 'p-n'];
   return `<span class="pill ${cls}">${esc(label)}</span>`;
 };
+const testTag = (r) => r.is_test ? ' <span class="pill p-n">Test</span>' : '';
 async function api(path, body) {
   const res = await fetch('/ops/api/' + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
   if (res.status === 401 && path !== 'login') { showLogin(); throw new Error('Signed out'); }
-  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || res.statusText);
+  if (!res.ok) {
+    const detail = (await res.json().catch(() => ({}))).detail;
+    throw new Error(Array.isArray(detail) ? detail.map((d) => d.msg).join('; ') : detail || res.statusText);
+  }
   return res.json();
 }
 const view = $('#view');
@@ -134,6 +152,7 @@ let timer = null;
 // Theme
 function setTheme(t) {
   $('#app').className = 'app t-' + t; $('#login').className = 'app t-' + t;
+  document.querySelectorAll('.brandlogo').forEach((i) => i.src = '/ops/logo-' + t + '.png');
   document.querySelectorAll('[data-theme]').forEach((b) => b.classList.toggle('on', b.dataset.theme === t));
   try { localStorage.setItem('starme-ops-theme', t); } catch (e) {}
 }
@@ -142,28 +161,50 @@ let saved = 'dark';
 try { saved = localStorage.getItem('starme-ops-theme') || 'dark'; } catch (e) {}
 setTheme(saved);
 
+// The 12 hour promise (Requirement 1): time left, colour band, updated without a reload.
+const BAND = { none: ['', 't-none'], amber: ['Amber', 'p-a'], red: ['Red', 'p-r'], breached: ['Breached', 'p-r'] };
+function timeLeft(deadline) {
+  const ms = new Date(deadline) - Date.now();
+  const m = Math.floor(Math.abs(ms) / 60000), txt = `${Math.floor(m / 60)}h ${p2(m % 60)}m`;
+  if (ms <= 0) return { band: 'breached', text: '+' + txt };
+  return { band: ms < 2 * 3600e3 ? 'red' : ms < 4 * 3600e3 ? 'amber' : 'none', text: txt };
+}
+const clock = (deadline) => `<span data-deadline="${esc(deadline)}"></span>`;
+function tick() {
+  document.querySelectorAll('[data-deadline]').forEach((el) => {
+    const t = timeLeft(el.dataset.deadline);
+    el.innerHTML = t.band === 'none' ? `<span class="t-none">${t.text} left</span>`
+      : t.band === 'breached' ? `<span class="pill p-r">Breached</span> <span class="muted">${t.text} over</span>`
+      : `<span class="pill ${BAND[t.band][1]}">${t.text} left</span>`;
+  });
+}
+setInterval(tick, 30000);
+
 const head = (label, title, right = '') => `<header class="row between" style="align-items:flex-end"><div><div class="lbl">${label}</div><h1 style="margin-top:4px">${title}</h1></div><div class="row">${right}</div></header>`;
 const statusBars = (obj) => {
   const entries = Object.entries(obj || {}).sort((a, b) => b[1] - a[1]);
   const top = Math.max(1, ...entries.map((e) => e[1]));
   return entries.length ? entries.map(([s, n]) => `<div style="display:grid;grid-template-columns:150px 1fr 60px;gap:12px;align-items:center;margin-top:10px"><span>${pill(s)}</span><div class="bar"><span style="width:${Math.round(n / top * 100)}%"></span></div><strong style="text-align:right;color:var(--ink)">${num(n)}</strong></div>`).join('') : '<p class="muted">Nothing in this period.</p>';
 };
+const userCell = (r) => `<div class="row" style="flex-wrap:nowrap">${r.image ? `<img class="av" src="${safeUrl(r.image)}" alt="">` : '<span class="av ph"></span>'}<div><strong style="color:var(--ink)">${esc(r.name)}</strong>${testTag(r)}<div class="muted mono">${esc(r.user)}</div></div></div>`;
+const showEp = (r) => `${esc(r.show)} · Ep ${esc(r.episode)}`;
 
-// Overview
+// Overview: test entries are left out of every figure.
 async function overview(days = 1) {
   const d = await api('overview?days=' + days);
   const ranges = [[1, 'Today'], [7, '7 days'], [30, '30 days']].map(([v, l]) => `<button class="btn ${v === days ? 'sel' : ''}" data-days="${v}">${l}</button>`).join('');
   const released = (d.video_by_status.READY || 0) + (d.artwork_by_status.succeeded || 0);
   const failed = (d.video_by_status.FAILED || 0) + (d.artwork_by_status.failed || 0);
   const top = Math.max(1, ...d.series);
-  view.innerHTML = head('Live data · ' + when(new Date().toISOString()).slice(0, 10), 'Overview', ranges) + `
+  const nowTiles = Object.entries(d.now_by_status).filter(([s]) => s !== 'AWAITING_QC').map(([s, n]) => `<div class="card"><div class="lbl">${esc((STATUS[s] || [s])[0])} now</div><div class="kpi">${num(n)}</div><div class="muted">Video orders, live</div></div>`).join('');
+  view.innerHTML = head('Live data · ' + when(new Date().toISOString()).slice(0, 10) + ' · test entries excluded', 'Overview', ranges) + `
   <section class="grid">
+    <div class="card"><div class="lbl">Waiting in Review now</div><div class="kpi">${num(d.waiting_in_review)}</div>${d.oldest_deadline ? `<div>Oldest: ${clock(d.oldest_deadline)}</div>` : '<div class="muted">Queue is empty</div>'}<a href="#/qc">Open queue</a></div>
+    ${nowTiles}
     <div class="card"><div class="lbl">Entries</div><div class="kpi">${big(d.videos + d.artworks)}</div><div class="muted">Video ${num(d.videos)} · Artwork ${num(d.artworks)}</div></div>
     <div class="card"><div class="lbl">Selfies uploaded</div><div class="kpi">${big(d.selfies)}</div></div>
-    <div class="card"><div class="lbl">Videos in pipeline</div><div class="kpi">${num(d.videos_in_pipeline)}</div><div class="muted">Right now</div></div>
-    <div class="card"><div class="lbl">Awaiting QC</div><div class="kpi">${num(d.awaiting_qc)}</div><a href="#/qc">Open queue</a></div>
     <div class="card"><div class="lbl">Released</div><div class="kpi">${big(released)}</div></div>
-    <div class="card"><div class="lbl">Failed</div><div class="kpi" style="color:var(--rfg)">${num(failed)}</div><a href="#/pipeline">See errors</a></div>
+    <div class="card"><div class="lbl">Failed</div><div class="kpi">${num(failed)}</div><a href="#/pipeline">See errors</a></div>
     <div class="card"><div class="lbl">Artwork time to user</div><div class="kpi">${dur(d.artwork_median_s)}</div><div class="muted">Median · p95 ${dur(d.artwork_p95_s)}</div></div>
   </section>
   <section class="grid2">
@@ -172,87 +213,195 @@ async function overview(days = 1) {
   </section>
   <section class="grid2">
     <div class="card"><h2 style="margin-bottom:12px">Entries per ${days === 1 ? 'hour' : 'day'}</h2><div class="bars" role="img" aria-label="Entries over time">${d.series.map((n) => `<div title="${n}" style="height:${Math.round(n / top * 100)}%"></div>`).join('')}</div></div>
-    <div class="card"><h2 style="margin-bottom:8px">Latest activity</h2>${d.activity.map((a) => `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><span class="muted mono" style="width:120px">${when(a.at)}</span><span class="pill p-n">${esc(a.type)}</span><a href="#/${a.subject === 'order' ? 'video' : a.subject === 'artwork' ? 'art' : 'entries'}/${esc(a.ref)}" class="mono">${esc(String(a.ref).slice(0, 8))}</a></div>`).join('') || '<p class="muted">No activity yet.</p>'}</div>
+    <div class="card"><h2 style="margin-bottom:8px">Latest activity</h2>${d.activity.map((a) => `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><span class="muted mono" style="width:120px">${when(a.at)}</span><span class="pill p-n">${esc(a.type)}</span><a href="#/${a.subject === 'order' ? 'video' : a.subject === 'artwork' ? 'art' : a.subject === 'episode' ? 'ep' : 'entries'}/${esc(a.ref)}" class="mono">${esc(String(a.ref).slice(0, 8))}</a></div>`).join('') || '<p class="muted">No activity yet.</p>'}</div>
   </section>`;
   view.querySelectorAll('[data-days]').forEach((b) => b.onclick = () => overview(+b.dataset.days).catch(fail));
+  tick();
 }
 
 // Entries
-const ent = { kind: 'all', status: '', q: '', offset: 0 };
+const ent = { kind: 'all', status: '', q: '', offset: 0, test: false };
 async function entries() {
-  const p = new URLSearchParams({ kind: ent.kind, q: ent.q, limit: 50, offset: ent.offset });
+  const p = new URLSearchParams({ kind: ent.kind, q: ent.q, limit: 50, offset: ent.offset, test: ent.test });
   if (ent.status) p.set('status', ent.status);
   const d = await api('entries?' + p);
   const tabs = [['all', 'All'], ['video', 'Video'], ['artwork', 'Artwork']].map(([k, l]) => `<button class="btn ${k === ent.kind ? 'sel' : ''}" data-kind="${k}">${l}</button>`).join('');
-  const opts = ['', ...Object.keys(STATUS)].map((s) => `<option value="${s}" ${s === ent.status ? 'selected' : ''}>${s ? STATUS[s][0] + ' (' + s + ')' : 'All statuses'}</option>`).join('');
+  const opts = ['', ...Object.keys(STATUS).filter((s) => !['REVIEW', 'RENDERING', 'SIGNED_OFF', 'CANCELLED'].includes(s))].map((s) => `<option value="${s}" ${s === ent.status ? 'selected' : ''}>${s ? STATUS[s][0] + ' (' + s + ')' : 'All statuses'}</option>`).join('');
   view.innerHTML = head('Every submission, video and artwork', 'Entries', `<span class="muted">${num(d.total)} total</span>`) + `
   <div class="row">${tabs}</div>
   <form class="card row" id="f" style="padding:14px">
     <label>Search <input name="q" type="search" value="${esc(ent.q)}" placeholder="Name, user or entry ID"></label>
     <label>Status <select name="status">${opts}</select></label>
+    <label class="tog"><input type="checkbox" name="test" ${ent.test ? 'checked' : ''}> Show test entries</label>
     <button class="btn pri">Apply</button>
   </form>
   <div class="card tblbox" style="padding:0"><table>
   <thead><tr><th>User</th><th>Type</th><th>Title</th><th>Submitted</th><th>Updated</th><th>Status</th><th>Entry</th></tr></thead>
   <tbody>${d.rows.map((r) => `<tr class="click" data-go="#/${r.kind === 'video' ? 'video' : 'art'}/${esc(r.id)}">
-    <td><div class="row" style="flex-wrap:nowrap">${r.image ? `<img class="av" src="${safeUrl(r.image)}" alt="" loading="lazy">` : '<span class="av ph"></span>'}<div><strong style="color:var(--ink)">${esc(r.name)}</strong><div class="muted mono">${esc(r.user)}</div></div></div></td>
+    <td>${userCell(r)}</td>
     <td>${r.kind === 'video' ? 'Video' : 'Artwork'}</td><td>${esc(r.title)}</td><td>${when(r.created_at)}</td><td>${when(r.updated_at)}</td>
     <td>${pill(r.status, r.detail)}</td><td class="mono">${esc(r.id.slice(0, 8))}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No entries match.</td></tr>'}</tbody></table></div>
   <div class="row between"><span class="muted">Showing ${d.rows.length ? ent.offset + 1 : 0} to ${ent.offset + d.rows.length} of ${num(d.total)}</span>
   <div class="row"><button class="btn" id="prev" ${ent.offset ? '' : 'disabled'}>Previous</button><button class="btn" id="next" ${ent.offset + 50 < d.total ? '' : 'disabled'}>Next</button></div></div>`;
   view.querySelectorAll('[data-kind]').forEach((b) => b.onclick = () => { ent.kind = b.dataset.kind; ent.offset = 0; entries().catch(fail); });
-  $('#f').onsubmit = (e) => { e.preventDefault(); const f = new FormData(e.target); ent.q = f.get('q'); ent.status = f.get('status'); ent.offset = 0; entries().catch(fail); };
+  $('#f').onsubmit = (e) => { e.preventDefault(); const f = new FormData(e.target); ent.q = f.get('q'); ent.status = f.get('status'); ent.test = f.get('test') === 'on'; ent.offset = 0; entries().catch(fail); };
   $('#prev').onclick = () => { ent.offset = Math.max(0, ent.offset - 50); entries().catch(fail); };
   $('#next').onclick = () => { ent.offset += 50; entries().catch(fail); };
   view.querySelectorAll('[data-go]').forEach((tr) => tr.onclick = () => location.hash = tr.dataset.go);
 }
 
-// Video detail (also the QC decision screen)
-const CHECKS = ['Face looks like the user, not the original actor', 'Expression, blinks and lip movement match the original', 'Close-ups and side profiles match the user', 'Original beard, earring and clothes are gone', 'Other people, room, light and camera unchanged', 'No subtitles, captions or stray text', 'Audio in sync, no frozen or jumping frames', 'Nothing offensive or off-brand'];
+// Order page: media, the order's QC episodes, jobs and the full audit trail.
 const imgUrl = (id, name) => '/ops/api/video/' + encodeURIComponent(id) + '/image/' + name;
+const selfieBox = (d, size = 96) => d.image ? `<img src="${safeUrl(d.image)}" alt="Selfie" style="width:${size}px;height:${size}px;object-fit:cover;border-radius:10px">`
+  : d.render_images.includes('portrait') ? `<img src="${imgUrl(d.id, 'portrait')}" alt="Selfie captured at casting" style="width:${size}px;height:${size}px;object-fit:cover;border-radius:10px">`
+  : `<div class="ph" style="width:${size}px;height:${size}px">No selfie</div>`;
+const auditList = (rows) => rows.map((a) => {
+  const p = a.payload || {};
+  const extra = [p.note ? `"${esc(p.note)}"` : '', p.reason ? esc(p.reason) : '', p.reasons ? 'Failed: ' + p.reasons.map(esc).join('; ') : '', p.to ? 'to ' + esc(p.to) : '', p.outcome ? esc(p.outcome) : ''].filter(Boolean).join(' · ');
+  return `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="muted mono" style="width:120px">${when(a.at)}</span><span>${esc(a.type)}</span><span class="muted">${esc(a.by)}${a.actor_type && a.actor_type !== 'tester' ? ' (' + esc(a.actor_type) + ')' : ''}</span>${extra ? `<span>${extra}</span>` : ''}</div>`;
+}).join('') || '<p class="muted">Nothing yet.</p>';
 async function videoDetail(id) {
   const d = await api('video/' + encodeURIComponent(id));
-  const qc = d.status === 'AWAITING_QC' && canAct();
   view.innerHTML = `<div><a href="#/entries">Entries</a> <span class="muted">/ ${esc(d.id)}</span></div>` +
-  head('Video order', esc(d.name) + ' ' + pill(d.status)) + `
+  head('Video order', esc(d.name) + ' ' + pill(d.status) + testTag(d), `<a class="btn" href="/ops/api/video/${encodeURIComponent(d.id)}/audit.csv">Export audit CSV</a>`) + `
   <div class="grid2" style="align-items:start">
     <section class="card" style="display:flex;flex-direction:column;gap:12px">
-      <div class="row" style="flex-wrap:nowrap">${d.image ? `<img src="${safeUrl(d.image)}" alt="Selfie" style="width:96px;height:96px;object-fit:cover;border-radius:10px">` : '<div class="ph" style="width:96px;height:96px">No selfie</div>'}
+      <div class="row" style="flex-wrap:nowrap">${selfieBox(d)}
       <div><div><strong style="color:var(--ink)">${esc(d.title)}</strong> · ${esc(d.role)} · ${esc(d.detail)}</div><div class="muted mono">${esc(d.user)}</div>
       <div class="muted">Submitted ${when(d.created_at)} · updated ${when(d.updated_at)}</div>
       <div class="muted">Consent ${esc(d.consent.version)} on ${when(d.consent.accepted_at)}${d.consent.revoked_at ? ' · <span class="pill p-r">Revoked</span>' : ''}</div></div></div>
-      ${d.render_images.length ? `<div><div class="lbl">Face sent to Higgsfield${d.render_images.includes('sheet') ? ' · character sheet' : ' · sheet not made yet'}</div>
-        <div class="row" style="flex-wrap:nowrap;align-items:flex-start">${d.render_images.includes('sheet')
-          ? `<a href="${imgUrl(d.id, 'sheet')}" target="_blank" style="flex:1"><img src="${imgUrl(d.id, 'sheet')}" alt="Character sheet" style="width:100%;border-radius:10px;border:1px solid var(--line)"></a>`
-          : `<img src="${imgUrl(d.id, 'portrait')}" alt="Portrait used for rendering" style="width:120px;border-radius:10px">`}</div></div>` : ''}
+      ${d.render_images.includes('sheet') ? `<div><div class="lbl">Face sent to Higgsfield · character sheet</div><a href="${imgUrl(d.id, 'sheet')}" target="_blank"><img src="${imgUrl(d.id, 'sheet')}" alt="Character sheet" style="width:100%;border-radius:10px;border:1px solid var(--line)"></a></div>` : d.render_images.length ? '<div class="lbl">Face sent to Higgsfield · sheet not made yet</div>' : ''}
       ${d.first_look ? `<div><div class="lbl">First look · ${esc(d.first_look.status)}</div><video controls preload="metadata" src="${safeUrl(d.first_look.url)}"></video></div>` : ''}
-      ${d.episodes.map((e) => `<div><div class="lbl">Episode ${e.number}</div><video controls preload="metadata" src="${safeUrl(e.url)}"></video></div>`).join('') || '<p class="muted">No episodes rendered yet.</p>'}
+      ${d.episodes.map((e) => `<div><div class="lbl">Episode ${e.number} · latest output</div><video controls preload="metadata" src="${safeUrl(e.url)}"></video></div>`).join('') || '<p class="muted">No episodes rendered yet.</p>'}
     </section>
     <section style="display:flex;flex-direction:column;gap:16px">
-      ${qc ? `<div class="card" style="display:flex;flex-direction:column;gap:10px"><h2>QC decision</h2><div class="muted">Nothing reaches the user until you approve.</div>
-        ${CHECKS.map((c, i) => `<label class="chk"><input type="checkbox" data-chk="${i}"><span>${esc(c)}</span></label>`).join('')}
-        <textarea id="note" rows="2" placeholder="Note (required for redo or reject)"></textarea>
-        <button class="btn pri" id="approve" disabled>Approve and release to user</button>
-        <div class="row"><button class="btn" id="redo">Send back to render again</button><button class="btn bad" id="reject">Reject order</button></div>
-        <div class="muted" style="font-size:12px">Approve unlocks when every check is ticked.</div></div>` : ''}
+      <div class="card tblbox" style="padding:0"><div style="padding:16px 16px 4px"><h2>QC episodes</h2></div><table><thead><tr><th>Episode</th><th>Status</th><th>Rendition</th><th>Requested</th><th></th></tr></thead>
+      <tbody>${d.qc_episodes.map((e) => `<tr><td>Ep ${e.number}</td><td>${pill(e.status)}</td><td>${e.rendition}</td><td>${when(e.request_time)}</td><td><a class="btn sm ${e.status === 'REVIEW' ? 'pri' : ''}" href="#/ep/${esc(e.id)}">${e.status === 'REVIEW' ? 'Review' : 'Open'}</a></td></tr>`).join('') || `<tr><td colspan="5" class="muted">${d.status === 'READY' ? 'Released before the QC step.' : 'Not in QC yet.'}</td></tr>`}</tbody></table></div>
       <div class="card tblbox" style="padding:0"><div style="padding:16px 16px 4px"><h2>Render jobs</h2></div><table><thead><tr><th>Step</th><th>Status</th><th>Tries</th><th>Started</th><th>Took</th></tr></thead>
-      <tbody>${d.jobs.map((j) => `<tr><td>${esc(j.kind)}</td><td>${pill(j.status)}${j.failure ? `<div class="mono" style="color:var(--rfg);margin-top:4px">${esc(j.failure)}</div>` : ''}</td><td>${j.attempts}</td><td>${when(j.started_at)}</td><td>${dur(j.seconds)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No jobs.</td></tr>'}</tbody></table></div>
-      <div class="card"><h2 style="margin-bottom:8px">Audit trail</h2>${d.audit.map((a) => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="muted mono" style="width:120px">${when(a.at)}</span><span>${esc(a.type)}</span><span class="muted">${esc(a.by)}</span>${a.payload && a.payload.note ? `<span>"${esc(a.payload.note)}"</span>` : ''}</div>`).join('') || '<p class="muted">Nothing yet.</p>'}</div>
+      <tbody>${d.jobs.map((j) => `<tr><td>${esc(j.kind)}</td><td>${pill(j.status)}${j.failure ? `<div class="mono" style="margin-top:4px">${esc(j.failure)}</div>` : ''}</td><td>${j.attempts}</td><td>${when(j.started_at)}</td><td>${dur(j.seconds)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No jobs.</td></tr>'}</tbody></table></div>
+      <div class="card"><h2 style="margin-bottom:8px">Audit trail</h2>${auditList(d.audit)}</div>
     </section>
   </div>`;
-  if (!qc) return;
-  const boxes = [...view.querySelectorAll('[data-chk]')];
-  boxes.forEach((b) => b.onchange = () => $('#approve').disabled = !boxes.every((x) => x.checked));
-  const decide = async (decision) => {
-    const note = $('#note').value.trim();
-    if (decision !== 'approve' && !note) { $('#note').focus(); return; }
-    if (decision === 'reject' && !confirm('Reject this order? The user will see it as failed.')) return;
-    await api('video/' + encodeURIComponent(id) + '/qc', { decision, note }).catch((e) => alert(e.message));
-    refreshQcCount(); videoDetail(id).catch(fail);
+}
+
+// Episode review: claim, compare, checklist, decide (Requirements 3, 6, 7).
+const mmss = (s) => `${p2(Math.floor(s / 60))}:${p2(Math.floor(s % 60))}`;
+const secs = (t) => { const [m, s] = t.split(':').map(Number); return m * 60 + s; };
+const FPS = 25;
+async function epView(id) {
+  const d = await api('qc/episode/' + encodeURIComponent(id));
+  const o = d.order, current = d.renditions[0];
+  const live = d.status === 'REVIEW', mine = d.mine && live;
+  const state = { checks: Array(8).fill(null), decision: 'SIGN_OFF', pins: [] };
+  let notice = '';
+  if (live && d.claimed_by && !d.mine) notice = `<div class="note"><strong style="color:var(--ink)">In review by ${esc(d.claimed_by)}</strong> · read only</div>`;
+  else if (live && !d.claimed_by) {
+    const take = d.take_first ? `Take the ${hhmm(d.take_first.request_time)} episode first: <a href="#/ep/${esc(d.take_first.id)}">${esc(d.take_first.name)} · ${showEp(d.take_first)}</a>.` : '';
+    notice = `<div class="note row between"><span>${take || 'Not claimed.'}${d.take_first && d.can_claim ? ' As QC lead you can take this one out of order.' : ''}</span>${d.can_claim ? '<button class="btn pri" id="claim">Claim and review</button>' : ''}</div>`;
+  }
+  const leadTools = d.is_lead && live ? `<div class="card" style="display:flex;flex-direction:column;gap:10px"><h2>QC lead</h2>
+    <form id="assign" class="row"><input name="to" type="email" placeholder="Reviewer email" required style="flex:1"><button class="btn">Assign</button></form>
+    ${d.claimed_by ? '<button class="btn" id="leadRelease">Release claim</button>' : ''}</div>` : '';
+  const decision = mine ? `<div class="card" style="display:flex;flex-direction:column;gap:12px" id="decide">
+    <div class="row between"><h2>QC decision</h2><button class="btn sm" id="release">Release claim</button></div>
+    <div class="muted" style="font-size:13px">Mark every row. Keys <span class="kbd">1</span> to <span class="kbd">8</span> switch a row between Pass and Fail.</div>
+    <div>${d.checks.map((c, i) => `<div class="chk"><span class="kbd">${i + 1}</span><span>${esc(c)}</span><span class="pf" data-row="${i}"><button type="button" data-v="pass">Pass</button><button type="button" data-v="fail">Fail</button></span></div>`).join('')}</div>
+    <div role="group" aria-label="Decision" class="row" style="gap:4px;padding:4px;background:var(--graybg);border-radius:10px">${[['SIGN_OFF', 'Sign off'], ['ITERATE', 'Iterate'], ['CANCEL', 'Cancel']].map(([k, l]) => `<button type="button" class="seg" data-dec="${k}">${l}</button>`).join('')}</div>
+    <div id="iterOpts" hidden><label style="display:flex;flex-direction:column;gap:6px">Fix<select id="fix"><option value="EPISODE">Re-run whole episode</option><option disabled>Re-run chosen shots (Phase 2)</option><option disabled>Change face reference (Phase 2)</option></select></label></div>
+    <div id="cancelOpts" hidden style="display:flex;flex-direction:column;gap:8px"><div class="muted" style="font-size:13px">Cancel is only for unforeseen circumstances, never for quality.</div>
+      <label style="display:flex;flex-direction:column;gap:6px">Reason<select id="reason"><option value="">Choose a reason</option>${d.cancel_reasons.map((r) => `<option>${esc(r)}</option>`).join('')}</select></label></div>
+    <label style="display:flex;flex-direction:column;gap:6px">Note <span class="muted" style="font-size:12px">required to cancel · up to 1,000 characters</span><textarea id="note" rows="3" maxlength="1000"></textarea></label>
+    <div class="row"><input id="pinText" placeholder="Note at the current time" style="flex:1" maxlength="300"><button type="button" class="btn" id="pin">Pin at <span id="pinAt">00:00</span></button></div>
+    <div id="pins"></div>
+    <div id="lockMsg" class="muted"></div>
+    <button class="btn pri" id="submit">Sign off</button></div>` : '';
+  const history = d.renditions.map((r) => {
+    const x = r.decision;
+    const failed = x ? x.checklist.map((v, i) => v === 'fail' ? d.checks[i] : null).filter(Boolean) : [];
+    return `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div class="row between"><strong style="color:var(--ink)">Rendition ${r.number}</strong><span class="muted">entered Review ${when(r.entered_review_at)}</span></div>
+      ${x ? `<div>${({ SIGN_OFF: '<span class="pill p-g">Signed off</span>', ITERATE: '<span class="pill p-a">Iterated</span>', CANCEL: '<span class="pill p-n">Cancelled</span>' })[x.decision]} by ${esc(x.reviewer)} on ${when(x.at)}${x.cancel_reason ? ' · ' + esc(x.cancel_reason) : ''}</div>
+      ${failed.length ? `<div class="muted">Failed: ${failed.map(esc).join('; ')}</div>` : ''}${x.note ? `<div>"${esc(x.note)}"</div>` : ''}
+      ${x.pins.map((p) => `<button class="btn sm" data-seek="${secs(p.at)}" data-src="${safeUrl(r.url)}">${esc(p.at)}</button> ${esc(p.text)}`).join('<br>')}` : '<div class="muted">No decision yet.</div>'}
+      ${r.number !== current.number ? `<button class="btn sm" data-play="${safeUrl(r.url)}" style="margin-top:6px">Play rendition ${r.number}</button>` : ''}</div>`;
+  }).join('');
+  view.innerHTML = `<div><a href="#/qc">QC queue</a> <span class="muted">/ <a href="#/video/${esc(o.id)}">${esc(o.name)}</a> / Episode ${d.episode}</span></div>` +
+  head(`${esc(d.render_type)} · rendition ${d.rendition}${d.claimed_by ? ' · claimed by ' + esc(d.claimed_by) : ''}`, `${esc(d.name)} · ${showEp(d)} ${pill(d.status)}${testTag(d)}`, live || d.status === 'RENDERING' ? clock(d.deadline) : '') + notice + `
+  <div class="grid2" style="align-items:start">
+    <section class="card" style="display:flex;flex-direction:column;gap:12px">
+      ${current ? `<video id="player" controls preload="metadata" src="${safeUrl(current.url)}"></video>
+      <div class="muted" style="font-size:12px"><span class="kbd">Space</span> play or pause · <span class="kbd">←</span> <span class="kbd">→</span> one frame · Speed <select id="speed" style="min-height:30px"><option>0.5</option><option selected>1</option><option>2</option></select></div>` : '<p class="muted">No output yet.</p>'}
+      <div class="row" style="flex-wrap:nowrap;align-items:flex-start">${selfieBox(o, 120)}
+        ${o.render_images.includes('sheet') ? `<a href="${imgUrl(o.id, 'sheet')}" target="_blank" style="flex:1"><img src="${imgUrl(o.id, 'sheet')}" alt="Character sheet sent to the render provider" style="width:100%;border-radius:10px;border:1px solid var(--line)"></a>` : '<div class="ph" style="flex:1;min-height:120px">No character sheet</div>'}</div>
+      <div class="row"><span class="lbl">Scores</span><span class="pill p-r">Scores missing</span><span class="muted" style="font-size:12px">Identity and safety scores per shot arrive in Phase 2</span></div>
+      <div class="muted" style="font-size:12px">Consent ${esc(o.consent.version)} accepted ${when(o.consent.accepted_at)}${o.consent.revoked_at ? ' · <span class="pill p-r">Withdrawn</span>' : ''}</div>
+    </section>
+    <section style="display:flex;flex-direction:column;gap:16px">
+      ${decision}${leadTools}
+      <div class="card"><h2 style="margin-bottom:4px">Renditions</h2>${history || '<p class="muted">None yet.</p>'}</div>
+      <div class="card"><div class="row between" style="margin-bottom:8px"><h2>Audit trail</h2><a href="/ops/api/video/${encodeURIComponent(o.id)}/audit.csv">Export CSV</a></div>${auditList(o.audit)}</div>
+    </section>
+  </div>`;
+  tick();
+  const player = $('#player');
+  if (player) $('#speed').onchange = (e) => player.playbackRate = +e.target.value;
+  view.querySelectorAll('[data-play]').forEach((b) => b.onclick = () => { player.src = b.dataset.play; player.play(); });
+  view.querySelectorAll('[data-seek]').forEach((b) => b.onclick = () => { if (player.getAttribute('src') !== b.dataset.src) player.src = b.dataset.src; player.currentTime = +b.dataset.seek; });
+  const claimBtn = $('#claim');
+  if (claimBtn) claimBtn.onclick = () => api('qc/episode/' + encodeURIComponent(id) + '/claim', {}).then(() => epView(id)).catch((e) => { alert(e.message); epView(id).catch(fail); });
+  const assign = $('#assign');
+  if (assign) assign.onsubmit = (e) => { e.preventDefault(); api('qc/episode/' + encodeURIComponent(id) + '/reassign', { to: new FormData(e.target).get('to') }).then(() => epView(id)).catch((x) => alert(x.message)); };
+  const leadRelease = $('#leadRelease');
+  if (leadRelease) leadRelease.onclick = () => api('qc/episode/' + encodeURIComponent(id) + '/release', {}).then(() => epView(id)).catch((x) => alert(x.message));
+  // Keyboard: Space, arrows and 1 to 8, never while typing in a field.
+  document.onkeydown = (e) => {
+    if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || !player) return;
+    if (e.key === ' ') { e.preventDefault(); player.paused ? player.play() : player.pause(); }
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); player.pause(); player.currentTime += (e.key === 'ArrowRight' ? 1 : -1) / FPS; }
+    else if (mine && /^[1-8]$/.test(e.key)) { const i = +e.key - 1; setCheck(i, state.checks[i] === 'pass' ? 'fail' : 'pass'); }
   };
-  $('#approve').onclick = () => decide('approve');
-  $('#redo').onclick = () => decide('redo');
-  $('#reject').onclick = () => decide('reject');
+  if (!mine) return;
+
+  // Activity keeps the claim; a refused ping means the claim has ended.
+  let lastPing = Date.now();
+  const touch = () => {
+    if (Date.now() - lastPing < 60000) return;
+    lastPing = Date.now();
+    api('qc/episode/' + encodeURIComponent(id) + '/activity', {}).catch(() => { alert('Your claim on this episode has ended. Unsaved ticks and notes are discarded.'); epView(id).catch(fail); });
+  };
+  ['play', 'seeked'].forEach((ev) => player && player.addEventListener(ev, touch));
+  if (player) player.addEventListener('timeupdate', () => $('#pinAt').textContent = mmss(player.currentTime));
+  $('#decide').addEventListener('input', touch);
+  const render = () => {
+    view.querySelectorAll('.pf').forEach((g) => g.querySelectorAll('button').forEach((b) => b.className = state.checks[+g.dataset.row] === b.dataset.v ? b.dataset.v : ''));
+    view.querySelectorAll('[data-dec]').forEach((b) => b.classList.toggle('on', b.dataset.dec === state.decision));
+    $('#iterOpts').hidden = state.decision !== 'ITERATE';
+    $('#cancelOpts').hidden = state.decision !== 'CANCEL';
+    $('#pins').innerHTML = state.pins.map((p, i) => `<div class="row"><button type="button" class="btn sm" data-goto="${secs(p.at)}">${esc(p.at)}</button><span>${esc(p.text)}</span><button type="button" class="btn sm" data-unpin="${i}" aria-label="Remove note">Remove</button></div>`).join('');
+    $('#pins').querySelectorAll('[data-goto]').forEach((b) => b.onclick = () => player.currentTime = +b.dataset.goto);
+    $('#pins').querySelectorAll('[data-unpin]').forEach((b) => b.onclick = () => { state.pins.splice(+b.dataset.unpin, 1); render(); });
+    const blank = state.checks.includes(null), fails = state.checks.filter((v) => v === 'fail').length;
+    const lock = blank ? 'Mark every row Pass or Fail'
+      : state.decision === 'SIGN_OFF' ? (fails ? 'Mark all 8 checks Pass' : d.lock)
+      : state.decision === 'ITERATE' ? (fails ? null : 'Mark at least one check Fail')
+      : (!$('#reason').value || !$('#note').value.trim() ? 'Cancel needs a reason and a note' : null);
+    $('#lockMsg').textContent = lock ? 'Locked: ' + lock : '';
+    $('#submit').disabled = !!lock;
+    $('#submit').textContent = { SIGN_OFF: 'Sign off and release to user', ITERATE: 'Iterate: re-render', CANCEL: 'Cancel episode' }[state.decision];
+  };
+  const setCheck = (i, v) => { state.checks[i] = v; touch(); render(); };
+  view.querySelectorAll('.pf button').forEach((b) => b.onclick = () => setCheck(+b.parentElement.dataset.row, b.dataset.v));
+  view.querySelectorAll('[data-dec]').forEach((b) => b.onclick = () => { state.decision = b.dataset.dec; render(); });
+  $('#reason').onchange = render; $('#note').oninput = render;
+  $('#pin').onclick = () => { const t = $('#pinText').value.trim(); if (!t) return; state.pins.push({ at: mmss(player ? player.currentTime : 0), text: t }); $('#pinText').value = ''; render(); };
+  $('#release').onclick = () => api('qc/episode/' + encodeURIComponent(id) + '/release', {}).then(() => location.hash = '#/qc').catch((x) => alert(x.message));
+  $('#submit').onclick = async () => {
+    if (state.decision === 'CANCEL' && !confirm('Cancel this episode? First render: the user gets the slot back, a Needs you card and a push to film again. Re-render: the original stays live. (The user outcome is applied once the App slot and notification services are connected.)')) return;
+    try {
+      await api('qc/episode/' + encodeURIComponent(id) + '/decision', { decision: state.decision, rendition: d.rendition, checklist: state.checks, fix: state.decision === 'ITERATE' ? 'EPISODE' : null, cancel_reason: state.decision === 'CANCEL' ? $('#reason').value : null, note: $('#note').value, pins: state.pins });
+      refreshQcCount(); epView(id).catch(fail);
+    } catch (x) { alert(x.message); epView(id).catch(fail); }
+  };
+  render();
 }
 
 // Artwork detail
@@ -260,11 +409,12 @@ async function artDetail(id) {
   const d = await api('artwork/' + encodeURIComponent(id));
   const img = (u, label) => u ? `<figure style="margin:0"><img class="art" src="${safeUrl(u)}" alt="${label}" loading="lazy"><figcaption class="muted" style="margin-top:6px">${label}</figcaption></figure>` : '';
   view.innerHTML = `<div><a href="#/artwork">Artwork feed</a> <span class="muted">/ ${esc(d.id)}</span></div>` +
-  head('Artwork · released automatically, no QC gate', esc(d.name) + ' ' + pill(d.status, d.detail),
+  head('Artwork · released automatically, no QC gate yet', esc(d.name) + ' ' + pill(d.status, d.detail) + testTag(d),
     d.status === 'succeeded' && canAct() ? '<button class="btn bad" id="down">Take down</button>' : '') + `
   <div class="card"><div class="muted">${esc(d.title)} · ${esc(d.user)} · submitted ${when(d.created_at)} · took ${dur(d.seconds)} · ${d.attempts} attempt(s)</div>${d.detail ? `<div class="err" style="margin-top:10px">${esc(d.detail)}</div>` : ''}</div>
   <div class="cards">${img(d.image, 'Selfie')}${img(d.result, 'Result')}${img(d.landscape, 'Landscape')}${img(d.character, 'Character')}${img(d.template, 'Original artwork')}</div>
-  <div class="card"><h2 style="margin-bottom:8px">Audit trail</h2>${d.audit.map((a) => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="muted mono" style="width:120px">${when(a.at)}</span><span>${esc(a.type)}</span><span class="muted">${esc(a.by)}</span></div>`).join('') || '<p class="muted">Nothing yet.</p>'}</div>`;
+  <div class="card"><h2 style="margin-bottom:8px">Audit trail</h2>${auditList(d.audit)}</div>`;
+  retryImages();
   const down = $('#down');
   if (down) down.onclick = async () => {
     const note = prompt('Why is this artwork being taken down? The user will see it as failed.');
@@ -273,67 +423,85 @@ async function artDetail(id) {
     artDetail(id).catch(fail);
   };
 }
-
-// QC queue
-const qcTab = { v: 'waiting' };
-const QC_TABS = [['waiting', 'Waiting', 'p-a', 'Awaiting QC'], ['redo', 'Sent back', 'p-v', 'Sent back to render'], ['rejected', 'Rejected', 'p-r', 'Rejected in QC']];
-async function qcQueue() {
-  const d = await api('qc');
-  const [, , cls, label] = QC_TABS.find((t) => t[0] === qcTab.v);
-  const rows = d[qcTab.v];
-  const waiting = qcTab.v === 'waiting';
-  const tabs = QC_TABS.map(([k, l]) => `<button class="btn ${k === qcTab.v ? 'sel' : ''}" data-qt="${k}">${l} <span class="muted" style="font-weight:400">${d[k].length}</span></button>`).join('');
-  view.innerHTML = head('Video only · nothing reaches the user until approved', 'QC queue', `<span class="muted">${num(d.waiting.length)} waiting</span>`) + `
-  <div class="row">${tabs}</div>
-  <div class="card tblbox" style="padding:0"><table><thead><tr><th>User</th><th>Title</th><th>QC status</th>${waiting ? '<th>Waiting since</th><th>Waited</th>' : '<th>Decided by</th><th>When</th><th>Note</th>'}<th></th></tr></thead>
-  <tbody>${rows.map((r) => `<tr class="click" data-go="#/video/${esc(r.id)}"><td><div class="row" style="flex-wrap:nowrap">${r.image ? `<img class="av" src="${safeUrl(r.image)}" alt="">` : '<span class="av ph"></span>'}<div><strong style="color:var(--ink)">${esc(r.name)}</strong><div class="muted mono">${esc(r.id.slice(0, 8))}</div></div></div></td><td>${esc(r.title)}</td>
-    <td><span class="pill ${cls}">${label}</span>${qcTab.v === 'redo' && r.status !== 'AWAITING_QC' ? ' ' + pill(r.status) : ''}</td>
-    ${waiting ? `<td>${when(r.updated_at)}</td><td>${dur((Date.now() - new Date(r.updated_at)) / 1000)}</td>` : `<td>${esc(r.decided_by || (qcTab.v === 'before_qc' ? 'Auto-released' : ''))}</td><td>${when(r.decided_at || r.updated_at)}</td><td>${esc(r.note || '')}</td>`}
-    <td><a class="btn ${waiting ? 'pri' : ''}" href="#/video/${esc(r.id)}">${waiting ? 'Review' : 'Open'}</a></td></tr>`).join('') || `<tr><td colspan="7" class="muted">${waiting ? 'Queue is empty.' : 'Nothing here yet.'}</td></tr>`}</tbody></table></div>`;
-  view.querySelectorAll('[data-qt]').forEach((b) => b.onclick = () => { qcTab.v = b.dataset.qt; qcQueue().catch(fail); });
-  view.querySelectorAll('[data-go]').forEach((tr) => tr.onclick = (e) => { if (e.target.tagName !== 'A') location.hash = tr.dataset.go; });
+// A thumbnail that fails to load becomes a Retry placeholder, never a grey tile.
+function retryImages() {
+  view.querySelectorAll('img.art').forEach((im) => im.onerror = () => {
+    const box = document.createElement('button');
+    box.className = 'art ph'; box.style.border = '0'; box.style.cursor = 'pointer'; box.textContent = 'Retry';
+    box.onclick = (e) => { e.stopPropagation(); im.src = im.src.split('#')[0] + '#' + Date.now(); box.replaceWith(im); };
+    im.replaceWith(box);
+  });
 }
 
-// QC Completed: every video the user can watch, approved or auto-released.
+// QC queue: one row per episode, in request order (Requirements 1, 2, 3).
+const qcs = { tab: 'review', test: false };
+const QC_TABS = [['review', 'Review'], ['rendering', 'Re-rendering'], ['SIGN_OFF', 'Signed off'], ['ITERATE', 'Iterated'], ['CANCEL', 'Cancelled']];
+async function qcQueue() {
+  const live = qcs.tab === 'review' || qcs.tab === 'rendering';
+  const d = live ? await api('qc?test=' + qcs.test) : null;
+  const rows = live ? d[qcs.tab] : await api(`qc/history?decision=${qcs.tab}&test=${qcs.test}`);
+  const tabs = QC_TABS.map(([k, l]) => `<button class="btn ${k === qcs.tab ? 'sel' : ''}" data-qt="${k}">${l}</button>`).join('');
+  const cols = live ? '<th>User</th><th>Show · episode</th><th>Role</th><th>Render type</th><th>Rendition</th><th>Scores</th><th>Requested · time left</th><th>Claimed by</th>'
+    : '<th>User</th><th>Show · episode</th><th>Rendition</th><th>Reviewer</th><th>When</th><th>Details</th>';
+  const line = (r) => live ? `<td>${userCell(r)}</td><td>${showEp(r)}</td><td>${esc(r.role)}</td><td>${esc(r.render_type)}</td><td>${r.rendition}</td>
+      <td><span class="pill p-r">Scores missing</span></td><td><div class="mono">${when(r.request_time)}</div>${clock(r.deadline)}</td>
+      <td>${r.claimed_by ? `In review by ${esc(r.claimed_by)}` : r.next ? '<span class="pill p-c">Next</span>' : '<span class="muted">Unclaimed</span>'}</td>`
+    : `<td>${userCell(r)}</td><td>${showEp(r)}</td><td>${r.rendition}</td><td>${esc(r.reviewer)}</td><td>${when(r.decided_at)}</td>
+      <td>${r.cancel_reason ? esc(r.cancel_reason) + ' · ' : ''}${r.failed.length ? 'Failed: ' + r.failed.map(esc).join('; ') : ''}${r.note ? ` "${esc(r.note)}"` : ''}</td>`;
+  view.innerHTML = head('One row per episode · earliest request first · nothing reaches the user until signed off', 'QC queue', `<span class="muted">${num(rows.length)} ${qcs.tab === 'review' ? 'in Review' : 'shown'}</span>${canAct() ? '<button class="btn pri" id="nextItem">Next item</button>' : ''}`) + `
+  <div class="row between"><div class="row">${tabs}</div><label class="tog"><input type="checkbox" id="showTest" ${qcs.test ? 'checked' : ''}> Show test entries</label></div>
+  <div class="card tblbox" style="padding:0"><table><thead><tr>${cols}</tr></thead>
+  <tbody>${rows.map((r) => `<tr class="click" data-go="#/ep/${esc(r.id)}">${line(r)}</tr>`).join('') || `<tr><td colspan="8" class="muted">${qcs.tab === 'review' ? 'Nothing waiting in Review.' : 'Nothing here yet.'}</td></tr>`}</tbody></table></div>`;
+  tick();
+  view.querySelectorAll('[data-qt]').forEach((b) => b.onclick = () => { qcs.tab = b.dataset.qt; qcQueue().catch(fail); });
+  $('#showTest').onchange = (e) => { qcs.test = e.target.checked; qcQueue().catch(fail); };
+  view.querySelectorAll('[data-go]').forEach((tr) => tr.onclick = () => location.hash = tr.dataset.go);
+  const next = $('#nextItem');
+  if (next) next.onclick = async () => {
+    try { const r = await api('qc/next', { test: qcs.test }); if (r.id) location.hash = '#/ep/' + r.id; else alert(r.message); }
+    catch (x) { alert(x.message); }
+  };
+}
+
+// QC Completed: only episodes signed off in the console, unless asked for more.
+const done = { before: false, test: false };
 async function qcDone() {
-  const d = await api('qc');
-  const rows = [
-    ...d.approved.map((r) => ({ ...r, label: 'QC approved', cls: 'p-g', by: r.decided_by, at: r.decided_at })),
-    ...d.before_qc.map((r) => ({ ...r, label: 'Auto-released', cls: 'p-n', by: 'Before QC step', at: r.updated_at })),
-  ].sort((a, b) => String(b.at).localeCompare(String(a.at)));
-  const eps = (r, i) => r.episodes.map((e, j) => `<button class="btn" style="min-height:36px;padding:0 10px" data-play="${i}:${j}">Ep ${e.number}</button>`).join(' ') || '<span class="muted">None</span>';
-  const kind = (r) => !r.episodes.length ? '' : r.episodes.every((e) => e.personalised) ? '<span class="pill p-g">Face-swapped</span>' : '<span class="pill p-a">Stock show file</span>';
-  view.innerHTML = head('Released to users', 'QC Completed', `<span class="muted">${num(rows.length)} videos</span>`) + `
-  <div class="card" style="font-size:13px"><span class="pill p-g">Face-swapped</span> the user's own render. <span class="pill p-a">Stock show file</span> the same original episode every early test user received, not their face.</div>
-  <div class="card tblbox" style="padding:0"><table><thead><tr><th>User</th><th>Title</th><th>Status</th><th>Episodes</th><th>Released by</th><th>Released on</th><th></th></tr></thead>
-  <tbody>${rows.map((r, i) => `<tr data-row="${i}"><td><div class="row" style="flex-wrap:nowrap">${r.image ? `<img class="av" src="${safeUrl(r.image)}" alt="">` : '<span class="av ph"></span>'}<div><strong style="color:var(--ink)">${esc(r.name)}</strong><div class="muted mono">${esc(r.id.slice(0, 8))}</div></div></div></td>
-    <td>${esc(r.title)}</td><td><span class="pill ${r.cls}">${r.label}</span></td><td><div class="row">${eps(r, i)} ${kind(r)}</div></td><td>${esc(r.by || '')}</td><td>${when(r.at)}</td>
-    <td><a class="btn" href="#/video/${esc(r.id)}">Open</a></td></tr>`).join('') || '<tr><td colspan="7" class="muted">No released videos yet.</td></tr>'}</tbody></table></div>`;
+  const rows = await api(`qc-completed?before_qc=${done.before}&test=${done.test}`);
+  view.innerHTML = head('Signed off in the console', 'QC Completed', `<span class="muted">${num(rows.length)} episodes</span>`) + `
+  <div class="row"><label class="tog"><input type="checkbox" id="before" ${done.before ? 'checked' : ''}> Show releases from before the QC step</label><label class="tog"><input type="checkbox" id="test" ${done.test ? 'checked' : ''}> Show test entries</label></div>
+  <div class="card tblbox" style="padding:0"><table><thead><tr><th>User</th><th>Show · episode</th><th>Rendition</th><th>Signed off by</th><th>When</th><th></th></tr></thead>
+  <tbody>${rows.map((r, i) => `<tr data-row="${i}"><td>${userCell(r)}</td><td>${showEp(r)}</td><td>${r.tag === 'before_qc' ? `<span class="pill p-n">Before QC</span>${r.personalised ? '' : ' <span class="pill p-n">Stock show file</span>'}` : r.rendition}</td>
+    <td>${esc(r.reviewer || '')}</td><td>${when(r.decided_at)}</td>
+    <td>${r.tag === 'before_qc' ? `<button class="btn sm" data-play="${i}">Play</button>` : `<a class="btn sm" href="#/ep/${esc(r.id)}">Open</a>`}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No episodes signed off yet.</td></tr>'}</tbody></table></div>`;
+  $('#before').onchange = (e) => { done.before = e.target.checked; qcDone().catch(fail); };
+  $('#test').onchange = (e) => { done.test = e.target.checked; qcDone().catch(fail); };
   view.querySelectorAll('[data-play]').forEach((b) => b.onclick = () => {
-    const [i, j] = b.dataset.play.split(':').map(Number), r = rows[i], e = r.episodes[j];
+    const i = +b.dataset.play, r = rows[i];
     view.querySelectorAll('tr.player').forEach((t) => t.remove());
     const tr = document.createElement('tr');
     tr.className = 'player';
-    tr.innerHTML = `<td colspan="7"><div class="row between" style="margin-bottom:8px"><strong style="color:var(--ink)">${esc(r.name)} · Episode ${e.number}</strong><button class="btn" style="min-height:36px" data-close>Close</button></div><video controls autoplay preload="metadata" src="${safeUrl(e.url)}"></video></td>`;
+    tr.innerHTML = `<td colspan="6"><div class="row between" style="margin-bottom:8px"><strong style="color:var(--ink)">${esc(r.name)} · Episode ${esc(r.episode)}</strong><button class="btn sm" data-close>Close</button></div><video controls autoplay preload="metadata" src="${safeUrl(r.url)}"></video></td>`;
     view.querySelector(`tr[data-row="${i}"]`).after(tr);
     tr.querySelector('[data-close]').onclick = () => tr.remove();
   });
 }
 
 // Artwork feed
-const feed = { status: '' };
+const feed = { status: '', test: false };
 async function artworkFeed() {
-  const p = new URLSearchParams({ kind: 'artwork', limit: 60 });
+  const p = new URLSearchParams({ kind: 'artwork', limit: 60, test: feed.test });
   if (feed.status) p.set('status', feed.status);
   const d = await api('entries?' + p);
   const f = [['', 'All'], ['succeeded', 'Released'], ['running', 'Generating'], ['failed', 'Failed or taken down']].map(([s, l]) => `<button class="btn ${s === feed.status ? 'sel' : ''}" data-st="${s}">${l}</button>`).join('');
-  view.innerHTML = head('Runtime · released automatically, no human gate', 'Artwork feed', '<span class="pill p-g">Live · refreshes every 10 s</span>') + `
-  <div class="row">${f}</div>
+  view.innerHTML = head('Runtime · released automatically, no human gate yet', 'Artwork feed', '<span class="pill p-c">Live · refreshes every 10 s</span>') + `
+  <div class="row between"><div class="row">${f}</div><label class="tog"><input type="checkbox" id="ftest" ${feed.test ? 'checked' : ''}> Show test entries</label></div>
   <section class="cards">${d.rows.map((r) => `<article class="card" style="padding:0;cursor:pointer" data-go="#/art/${esc(r.id)}">
     ${r.result ? `<img class="art" src="${safeUrl(r.result)}" alt="" loading="lazy" style="border-radius:12px 12px 0 0">` : `<div class="art ph" style="border-radius:12px 12px 0 0">${r.status === 'failed' ? 'No result' : 'Generating'}</div>`}
     <div style="padding:12px;display:flex;flex-direction:column;gap:6px"><div class="row between"><strong style="color:var(--ink)">${esc(r.name)}</strong>${pill(r.status, r.detail)}</div>
-    <div class="muted" style="font-size:12px">${esc(r.title)} · ${when(r.created_at)}${r.seconds ? ' · ' + dur(r.seconds) : ''}</div></div></article>`).join('') || '<p class="muted">No artwork yet.</p>'}</section>`;
+    <div class="muted" style="font-size:12px">${esc(r.title)} · ${when(r.created_at)}${r.seconds ? ' · ' + dur(r.seconds) : ''}${testTag(r)}</div></div></article>`).join('') || '<p class="muted">No artwork yet.</p>'}</section>`;
+  retryImages();
   view.querySelectorAll('[data-st]').forEach((b) => b.onclick = () => { feed.status = b.dataset.st; artworkFeed().catch(fail); });
+  $('#ftest').onchange = (e) => { feed.test = e.target.checked; artworkFeed().catch(fail); };
   view.querySelectorAll('[data-go]').forEach((c) => c.onclick = () => location.hash = c.dataset.go);
   timer = setTimeout(() => artworkFeed().catch(fail), 10000);
 }
@@ -351,19 +519,32 @@ async function pipelineView() {
     <div class="card"><h2>Worker queues</h2>${d.queues ? kv(d.queues) : '<p class="muted">Queue depth unavailable.</p>'}</div>
   </section>
   <div class="card tblbox" style="padding:0"><div style="padding:16px 16px 4px"><h2>Errors in the last 24 hours</h2></div><table><thead><tr><th>When</th><th>Entry</th><th>Step</th><th>Error</th><th>Tries</th></tr></thead>
-  <tbody>${d.errors.map((e) => `<tr><td>${when(e.at)}</td><td><a class="mono" href="#/${e.kind === 'video' ? 'video' : 'art'}/${esc(e.id)}">${esc(e.id.slice(0, 8))}</a></td><td>${esc(e.step)}</td><td class="mono" style="color:var(--rfg)">${esc(e.error)}</td><td>${e.tries}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No errors.</td></tr>'}</tbody></table></div>`;
+  <tbody>${d.errors.map((e) => `<tr><td>${when(e.at)}</td><td><a class="mono" href="#/${e.kind === 'video' ? 'video' : 'art'}/${esc(e.id)}">${esc(e.id.slice(0, 8))}</a></td><td>${esc(e.step)}</td><td class="mono">${esc(e.error)}</td><td>${e.tries}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No errors.</td></tr>'}</tbody></table></div>`;
 }
 
 async function refreshQcCount() {
   try {
-    const d = await api('entries?kind=video&status=AWAITING_QC&limit=1');
-    const el = $('#qcCount'); el.textContent = d.total; el.hidden = !d.total;
+    const d = await api('qc');
+    const el = $('#qcCount'); el.textContent = d.review.length; el.hidden = !d.review.length;
+  } catch (e) {}
+}
+// QC leads: a banner on every screen while any episode is red or breached.
+async function refreshAlerts() {
+  const box = $('#alerts');
+  if (!isLead()) { box.innerHTML = ''; return; }
+  try {
+    const rows = await api('qc/alerts');
+    const breached = rows.filter((r) => r.band === 'breached').length, red = rows.length - breached;
+    box.innerHTML = rows.length ? `<div class="err"><strong>12 hour promise:</strong> ${breached ? `<span class="pill p-r">${breached} breached</span>` : ''} ${red ? `<span class="pill p-r">${red} red</span>` : ''}
+      ${rows.slice(0, 5).map((r) => `<a href="#/ep/${esc(r.id)}">${esc(r.name)} · ${showEp(r)}</a>`).join(' · ')}${rows.length > 5 ? ' …' : ''}
+      ${breached ? '<div class="muted" style="font-size:12px;margin-top:4px">Compensation slots are granted by the App slot service once it is connected.</div>' : ''}</div>` : '';
   } catch (e) {}
 }
 
 let me = null;
-const canAct = () => me && (me.role === 'admin' || me.role === 'reviewer');
-const ROLES = { admin: 'Admin', reviewer: 'QC reviewer', viewer: 'Viewer' };
+const canAct = () => me && ['admin', 'lead', 'reviewer'].includes(me.role);
+const isLead = () => me && ['admin', 'lead'].includes(me.role);
+const ROLES = { admin: 'Admin', lead: 'QC lead', reviewer: 'QC reviewer', viewer: 'Viewer' };
 function showLogin() {
   me = null; $('#app').hidden = true; $('#login').hidden = false; $('#loginForm [name=email]').focus();
 }
@@ -371,7 +552,7 @@ function signedIn(user) {
   me = user; $('#login').hidden = true; $('#app').hidden = false;
   $('#meName').textContent = user.name; $('#meRole').textContent = ROLES[user.role] + ' · ' + user.email;
   $('#teamLink').hidden = user.role !== 'admin';
-  route(); refreshQcCount();
+  route(); refreshQcCount(); refreshAlerts();
 }
 $('#loginForm').onsubmit = async (e) => {
   e.preventDefault();
@@ -430,17 +611,19 @@ async function teamView() {
 
 function route() {
   clearTimeout(timer);
+  document.onkeydown = null;
   const [, name = 'overview', id] = location.hash.split('/');
-  const top = { video: 'entries', art: 'artwork' }[name] || name;
+  const top = { video: 'entries', art: 'artwork', ep: 'qc' }[name] || name;
   document.querySelectorAll('nav .links a').forEach((a) => a.classList.toggle('on', a.dataset.r === top));
   view.innerHTML = '<p class="muted">Loading…</p>';
   if (!me) return;
-  const run = { overview: () => overview(), entries, team: teamView, password: passwordView, 'qc-done': qcDone, qc: qcQueue, artwork: artworkFeed, pipeline: pipelineView, video: () => videoDetail(id), art: () => artDetail(id) }[name] || overview;
+  refreshAlerts();
+  const run = { overview: () => overview(), entries, team: teamView, password: passwordView, 'qc-done': qcDone, qc: qcQueue, artwork: artworkFeed, pipeline: pipelineView, video: () => videoDetail(id), art: () => artDetail(id), ep: () => epView(id) }[name] || overview;
   run().catch(fail);
 }
 window.onhashchange = route;
 api('me').then(signedIn).catch(() => {});
-setInterval(() => me && refreshQcCount(), 30000);
+setInterval(() => { if (me) { refreshQcCount(); refreshAlerts(); } }, 30000);
 </script>
 </body>
 </html>

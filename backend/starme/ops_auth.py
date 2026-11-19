@@ -1,6 +1,7 @@
 """Sign-in for the Ops CMS: team accounts, cookie sessions, roles.
 
-Roles: admin (everything, manages the team), reviewer (QC decisions and
+Roles: admin (everything, manages the team), lead (QC lead: reviewer plus
+reassigning claims and breach alerts), reviewer (QC decisions and
 artwork takedown), viewer (read only). Passwords are scrypt-hashed with the
 standard library; sessions are random tokens stored only as a SHA-256 digest.
 
@@ -33,7 +34,7 @@ MAX_FAILURES = 5
 LOCKOUT = timedelta(minutes=15)
 MIN_PASSWORD = 10
 EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
-Role = Literal["admin", "reviewer", "viewer"]
+Role = Literal["admin", "lead", "reviewer", "viewer"]
 
 
 def hash_password(password: str) -> str:
@@ -127,14 +128,24 @@ def login(
         )
         session.add(user)
         session.flush()
-        audit(session, "ops.member_added", email, "ops_user", user.id, {"via": "team password"})
+        audit(
+            session,
+            "ops.member_added",
+            email,
+            "ops_user",
+            user.id,
+            {"via": "team password"},
+            actor_type="ops",
+        )
     ok = shared_ok or verify_password(body.password, user.password_hash if user else _DUMMY)
     if not user or not ok or user.disabled_at is not None:
         if user:
             user.failed_logins += 1
             if user.failed_logins >= MAX_FAILURES:
                 user.locked_until, user.failed_logins = now + LOCKOUT, 0
-                audit(session, "ops.login_locked", user.email, "ops_user", user.id)
+                audit(
+                    session, "ops.login_locked", user.email, "ops_user", user.id, actor_type="ops"
+                )
             session.commit()
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password")
     user.failed_logins, user.locked_until = 0, None
@@ -142,7 +153,7 @@ def login(
     session.add(
         OpsSession(token_digest=_digest(token), user_id=user.id, expires_at=now + SESSION_TTL)
     )
-    audit(session, "ops.login", user.email, "ops_user", user.id)
+    audit(session, "ops.login", user.email, "ops_user", user.id, actor_type="ops")
     session.commit()
     response.set_cookie(
         COOKIE,
@@ -186,7 +197,7 @@ def change_password(body: PasswordChange, user: UserDep, session: SessionDep) ->
     if not verify_password(body.current, user.password_hash):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Current password is wrong")
     user.password_hash = hash_password(body.new)
-    audit(session, "ops.password_changed", user.email, "ops_user", user.id)
+    audit(session, "ops.password_changed", user.email, "ops_user", user.id, actor_type="ops")
     session.commit()
     return {"ok": True}
 
@@ -221,7 +232,15 @@ def add_member(body: NewMember, session: SessionDep, admin: AdminDep) -> dict[st
     )
     session.add(user)
     session.flush()
-    audit(session, "ops.member_added", admin.email, "ops_user", user.id, {"role": body.role})
+    audit(
+        session,
+        "ops.member_added",
+        admin.email,
+        "ops_user",
+        user.id,
+        {"role": body.role},
+        actor_type="ops",
+    )
     session.commit()
     return {**_member(user), "temporary_password": temp}
 
@@ -253,7 +272,15 @@ def change_member(
         temp = secrets.token_urlsafe(12)
         user.password_hash, user.failed_logins, user.locked_until = hash_password(temp), 0, None
         out["temporary_password"] = temp
-    audit(session, "ops.member_changed", admin.email, "ops_user", user.id, body.model_dump())
+    audit(
+        session,
+        "ops.member_changed",
+        admin.email,
+        "ops_user",
+        user.id,
+        body.model_dump(),
+        actor_type="ops",
+    )
     session.commit()
     return {**_member(user), **out}
 

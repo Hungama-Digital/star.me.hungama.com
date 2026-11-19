@@ -63,6 +63,9 @@ class Order(Base):
     package_id: Mapped[str] = mapped_column(String(100))
     face_asset_id: Mapped[str] = mapped_column(String(255))
     status: Mapped[str] = mapped_column(String(40), index=True)
+    #: Made by an account on the test list (starme/test_accounts.txt) or marked
+    #: test by a data migration. Hidden by default in the Ops CMS and its figures.
+    is_test: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -71,6 +74,7 @@ class Order(Base):
     jobs: Mapped[list["RenderJob"]] = relationship(back_populates="order")
     first_look: Mapped["FirstLook | None"] = relationship(back_populates="order")
     episodes: Mapped[list["EpisodeOutput"]] = relationship(back_populates="order")
+    qc_episodes: Mapped[list["QcEpisode"]] = relationship(back_populates="order")
 
 
 class RenderJob(Base):
@@ -114,6 +118,76 @@ class EpisodeOutput(Base):
     object_key: Mapped[str] = mapped_column(String(255))
     checksum_sha256: Mapped[str] = mapped_column(String(64))
     order: Mapped[Order] = relationship(back_populates="episodes")
+
+
+class QcEpisode(Base):
+    """One personalised episode as a QC item: the unit a reviewer claims and
+    decides (PRD 15.2). Survives re-renders; each output is a QcRendition."""
+
+    __tablename__ = "qc_episodes"
+    __table_args__ = (UniqueConstraint("order_id", "episode_number"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    order_id: Mapped[str] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), index=True)
+    episode_number: Mapped[int] = mapped_column(Integer)
+    #: FIRST_RENDER today; FREE_RERENDER / SUPPORT_RERENDER once the App sends them.
+    render_type: Mapped[str] = mapped_column(String(30), default="FIRST_RENDER")
+    #: When the 12 hour clock started. Never moves, including after Iterate.
+    request_time: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    #: RENDERING | REVIEW | SIGNED_OFF | CANCELLED
+    status: Mapped[str] = mapped_column(String(20), index=True)
+    rendition: Mapped[int] = mapped_column(Integer, default=0)
+    entered_review_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    claimed_by: Mapped[str | None] = mapped_column(String(255))
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_activity_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    order: Mapped[Order] = relationship(back_populates="qc_episodes")
+    renditions: Mapped[list["QcRendition"]] = relationship(back_populates="episode")
+    decisions: Mapped[list["QcDecision"]] = relationship(back_populates="episode")
+
+
+class QcRendition(Base):
+    """One output of an episode that reached QC. Never deleted, so earlier
+    renditions stay playable in the history."""
+
+    __tablename__ = "qc_renditions"
+    __table_args__ = (UniqueConstraint("qc_episode_id", "number"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    qc_episode_id: Mapped[str] = mapped_column(
+        ForeignKey("qc_episodes.id", ondelete="CASCADE"), index=True
+    )
+    number: Mapped[int] = mapped_column(Integer)
+    object_key: Mapped[str] = mapped_column(String(255))
+    checksum_sha256: Mapped[str] = mapped_column(String(64))
+    entered_review_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    episode: Mapped[QcEpisode] = relationship(back_populates="renditions")
+
+
+class QcDecision(Base):
+    """A reviewer's accepted Sign off, Iterate or Cancel on one rendition."""
+
+    __tablename__ = "qc_decisions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    qc_episode_id: Mapped[str] = mapped_column(
+        ForeignKey("qc_episodes.id", ondelete="CASCADE"), index=True
+    )
+    rendition: Mapped[int] = mapped_column(Integer)
+    decision: Mapped[str] = mapped_column(String(20))  # SIGN_OFF | ITERATE | CANCEL
+    reviewer: Mapped[str] = mapped_column(String(255))
+    #: Eight "pass" / "fail" values in checklist order.
+    checklist_json: Mapped[str] = mapped_column(Text)
+    fix: Mapped[str | None] = mapped_column(String(30))  # ITERATE: what is re-run
+    cancel_reason: Mapped[str | None] = mapped_column(String(50))
+    note: Mapped[str] = mapped_column(Text, default="")
+    #: [{"at": "MM:SS", "text": ...}] notes pinned to a timecode.
+    pins_json: Mapped[str] = mapped_column(Text, default="[]")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    episode: Mapped[QcEpisode] = relationship(back_populates="decisions")
 
 
 class AuditEvent(Base):
@@ -186,6 +260,7 @@ class ArtworkSwap(Base):
     landscape_artwork_url: Mapped[str | None] = mapped_column(String(500))
     #: queued | running | succeeded | failed
     status: Mapped[str] = mapped_column(String(20), index=True)
+    is_test: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     attempt_count: Mapped[int] = mapped_column(Integer, default=0)
     #: result_* is the PORTRAIT output, kept under the original column names so
     #: adding landscape needed no destructive migration. The API exposes them
@@ -216,7 +291,7 @@ class OpsUser(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(100))
-    role: Mapped[str] = mapped_column(String(20))  # admin | reviewer | viewer
+    role: Mapped[str] = mapped_column(String(20))  # admin | lead | reviewer | viewer
     password_hash: Mapped[str] = mapped_column(String(255))
     failed_logins: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

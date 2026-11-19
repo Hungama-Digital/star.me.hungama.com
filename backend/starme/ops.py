@@ -14,7 +14,7 @@ from statistics import median
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
@@ -25,7 +25,6 @@ from starme.config import Settings, get_settings
 from starme.database import get_session
 from starme.delivery import signed_url
 from starme.higgsfield import sheet_folder
-from starme.jobs import enqueue_full_render
 from starme.models import (
     AppSelfie,
     ArtworkSwap,
@@ -33,10 +32,13 @@ from starme.models import (
     ConsentRecord,
     OpsUser,
     Order,
+    QcEpisode,
     RenderJob,
 )
 from starme.ops_auth import current_user, require
 from starme.ops_auth import router as auth_router
+from starme.qc import audit_csv
+from starme.qc import router as qc_router
 from starme.schemas import JobState, OrderState
 from starme.services import _reference_portrait, audit
 
@@ -69,7 +71,7 @@ router = APIRouter(prefix="/ops", dependencies=[Depends(ops_guard)], include_in_
 api = APIRouter(dependencies=[Depends(current_user)])
 SessionDep = Annotated[Session, Depends(get_session)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
-ReviewerDep = Annotated[OpsUser, require("admin", "reviewer")]
+ReviewerDep = Annotated[OpsUser, require("admin", "lead", "reviewer")]
 
 
 def _tally(session: Session, stmt: Any) -> dict[str, int]:
@@ -110,6 +112,7 @@ def _video_row(order: Order, selfies: dict[str, str]) -> dict[str, object]:
         "title": order.shell_id,
         "detail": order.package_id,
         "status": order.status,
+        "is_test": order.is_test,
         "created_at": _iso(order.created_at),
         "updated_at": _iso(order.updated_at),
     }
@@ -122,7 +125,9 @@ def _artwork_row(row: ArtworkSwap) -> dict[str, object]:
         "name": row.selfie.display_name if row.selfie else row.tester_reference,
         "user": row.tester_reference,
         "image": row.source_image_url,
-        "result": row.result_url,
+        # A landscape- or character-only success still has a picture to show.
+        "result": row.result_url or row.landscape_url or row.character_url,
+        "is_test": row.is_test,
         "title": row.shell_id,
         "detail": row.failure_reason,
         "status": row.status,
@@ -137,33 +142,53 @@ def page() -> FileResponse:
     return FileResponse(PAGE, headers={"Cache-Control": "no-store"})
 
 
+@router.get("/logo-{theme}.png")
+def logo(theme: Literal["light", "dark"]) -> FileResponse:
+    """Hungama logo for the console header (Requirement 19)."""
+    return FileResponse(PAGE.with_name(f"ops-logo-{theme}.png"), media_type="image/png")
+
+
 @api.get("/api/overview")
 def overview(session: SessionDep, days: int = Query(1, ge=1, le=90)) -> dict[str, object]:
-    since = datetime.now(UTC) - timedelta(days=days)
+    """Test entries are left out of every figure (Requirement 18)."""
+    now = datetime.now(UTC)
+    since = now - timedelta(days=days)
+    real_order = Order.is_test.is_(False)
+    real_swap = ArtworkSwap.is_test.is_(False)
 
     def count(model: type, *where: Any) -> int:
         return session.scalar(select(func.count()).select_from(model).where(*where)) or 0
 
     orders_by_status = _tally(
         session,
-        select(Order.status, func.count()).where(Order.created_at >= since).group_by(Order.status),
+        select(Order.status, func.count())
+        .where(Order.created_at >= since, real_order)
+        .group_by(Order.status),
     )
     swaps_by_status = _tally(
         session,
         select(ArtworkSwap.status, func.count())
-        .where(ArtworkSwap.created_at >= since)
+        .where(ArtworkSwap.created_at >= since, real_swap)
         .group_by(ArtworkSwap.status),
     )
     done = session.execute(
         select(ArtworkSwap.created_at, ArtworkSwap.completed_at).where(
-            ArtworkSwap.status == SUCCEEDED, ArtworkSwap.completed_at >= since
+            ArtworkSwap.status == SUCCEEDED, ArtworkSwap.completed_at >= since, real_swap
         )
     ).all()
     times = sorted(t for t in (_seconds(a, b) for a, b in done) if t is not None)
     created = [
-        *session.scalars(select(Order.created_at).where(Order.created_at >= since)),
-        *session.scalars(select(ArtworkSwap.created_at).where(ArtworkSwap.created_at >= since)),
+        *session.scalars(select(Order.created_at).where(Order.created_at >= since, real_order)),
+        *session.scalars(
+            select(ArtworkSwap.created_at).where(ArtworkSwap.created_at >= since, real_swap)
+        ),
     ]
+    in_review = session.scalars(
+        select(QcEpisode.request_time)
+        .join(QcEpisode.order)
+        .where(QcEpisode.status == "REVIEW", real_order)
+        .order_by(QcEpisode.request_time)
+    ).all()
     # ponytail: buckets built in Python; move to SQL date_trunc past ~100k rows a day.
     buckets = 24 if days == 1 else days
     width = timedelta(days=days) / buckets
@@ -179,8 +204,15 @@ def overview(session: SessionDep, days: int = Query(1, ge=1, le=90)) -> dict[str
         "artworks": sum(swaps_by_status.values()),
         "video_by_status": orders_by_status,
         "artwork_by_status": swaps_by_status,
-        "awaiting_qc": count(Order, Order.status == OrderState.AWAITING_QC),
-        "videos_in_pipeline": count(Order, Order.status.in_(IN_PIPELINE)),
+        # "Now" figures are live and ignore the period.
+        "waiting_in_review": len(in_review),
+        "oldest_deadline": _iso(in_review[0] + timedelta(hours=12)) if in_review else None,
+        "now_by_status": _tally(
+            session,
+            select(Order.status, func.count())
+            .where(Order.status.in_([*IN_PIPELINE, OrderState.AWAITING_QC]), real_order)
+            .group_by(Order.status),
+        ),
         "artwork_median_s": median(times) if times else None,
         "artwork_p95_s": times[int(len(times) * 0.95) - 1] if len(times) >= 20 else None,
         "series": series,
@@ -204,12 +236,16 @@ def entries(
     q: str | None = None,
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
+    test: bool = False,
 ) -> dict[str, object]:
     like = f"%{q.strip()}%" if q and q.strip() else None
     order_q = select(Order).join(Order.consent).options(selectinload(Order.consent))
     swap_q = (
         select(ArtworkSwap).outerjoin(ArtworkSwap.selfie).options(selectinload(ArtworkSwap.selfie))
     )
+    if not test:
+        order_q = order_q.where(Order.is_test.is_(False))
+        swap_q = swap_q.where(ArtworkSwap.is_test.is_(False))
     if state:
         order_q = order_q.where(Order.status == state)
         swap_q = swap_q.where(ArtworkSwap.status == state)
@@ -257,6 +293,7 @@ def _order(session: Session, order_id: str) -> Order:
             selectinload(Order.jobs),
             selectinload(Order.episodes),
             selectinload(Order.first_look),
+            selectinload(Order.qc_episodes),
         )
     )
     if order is None:
@@ -264,16 +301,20 @@ def _order(session: Session, order_id: str) -> Order:
     return order
 
 
-def _audit_trail(session: Session, ref: str) -> list[dict[str, object]]:
+def _audit_trail(
+    session: Session, ref: str, more: list[str] | None = None
+) -> list[dict[str, object]]:
     events = session.scalars(
         select(AuditEvent)
-        .where(AuditEvent.subject_reference == ref)
-        .order_by(AuditEvent.occurred_at.desc())
+        .where(AuditEvent.subject_reference.in_([ref, *(more or [])]))
+        .order_by(AuditEvent.occurred_at.desc(), AuditEvent.id)
     )
     return [
         {
             "at": _iso(e.occurred_at),
             "type": e.event_type,
+            "actor_type": e.actor_type,
+            "subject": e.subject_type,
             "by": e.actor_reference,
             "payload": json.loads(e.payload_json or "{}"),
         }
@@ -296,58 +337,48 @@ def _episodes(order: Order, settings: Settings) -> list[dict[str, object]]:
     ]
 
 
-QC_EVENTS = {
-    "order.qc_approved": "approved",
-    "order.qc_redo": "redo",
-    "order.qc_rejected": "rejected",
-}
+@api.get("/api/qc-completed")
+def qc_completed(
+    session: SessionDep,
+    settings: SettingsDep,
+    before_qc: bool = False,
+    test: bool = False,
+) -> list[dict[str, object]]:
+    """Episodes signed off in the console. Orders released before the QC gate
+    (18/11/2026) are tagged "Before QC" and listed only on request."""
+    from starme.qc import history
 
-
-@api.get("/api/qc")
-def qc(session: SessionDep, settings: SettingsDep) -> dict[str, list[dict[str, object]]]:
-    """Waiting videos plus QC history, grouped by outcome. READY videos with no
-    QC decision were released before the gate existed (18/11/2026)."""
-    decisions: dict[str, AuditEvent] = {}
-    for event in session.scalars(
-        select(AuditEvent)
-        .where(AuditEvent.event_type.in_(QC_EVENTS))
-        .order_by(AuditEvent.occurred_at)
-    ):
-        decisions[event.subject_reference] = event  # latest wins
-    orders = session.scalars(
-        select(Order)
-        .where(
-            or_(
-                Order.status.in_([OrderState.AWAITING_QC, OrderState.READY]),
-                Order.id.in_(decisions),
-            )
+    rows: list[dict[str, object]] = [
+        {**r, "tag": "signed_off"} for r in history(session, "SIGN_OFF", test, 1000)
+    ]
+    if before_qc:
+        q = (
+            select(Order)
+            .where(Order.status == OrderState.READY, ~Order.qc_episodes.any())
+            .options(selectinload(Order.consent), selectinload(Order.episodes))
+            .order_by(Order.updated_at.desc())
         )
-        .options(selectinload(Order.consent), selectinload(Order.episodes))
-        .order_by(Order.updated_at.desc())
-    ).all()
-    selfies = _latest_selfies(session, {o.tester_reference for o in orders})
-    groups: dict[str, list[dict[str, object]]] = {
-        k: [] for k in ["waiting", "approved", "redo", "rejected", "before_qc"]
-    }
-    for order in orders:
-        last = decisions.get(order.id)
-        if order.status == OrderState.AWAITING_QC:
-            group = "waiting"  # a redo that came back waits again
-        elif last is not None:
-            group = QC_EVENTS[last.event_type]
-        else:
-            group = "before_qc"
-        groups[group].append(
-            {
-                **_video_row(order, selfies),
-                "decided_by": last.actor_reference if last and group != "waiting" else None,
-                "decided_at": _iso(last.occurred_at) if last and group != "waiting" else None,
-                "note": json.loads(last.payload_json or "{}").get("note") if last else None,
-                "episodes": _episodes(order, settings),
-            }
-        )
-    groups["waiting"].reverse()  # oldest first: that is the order to review in
-    return groups
+        if not test:
+            q = q.where(Order.is_test.is_(False))
+        orders = session.scalars(q).all()
+        selfies = _latest_selfies(session, {o.tester_reference for o in orders})
+        for order in orders:
+            for episode in _episodes(order, settings):
+                rows.append(
+                    {
+                        **_video_row(order, selfies),
+                        "order_id": order.id,
+                        "show": order.shell_id,
+                        "episode": episode["number"],
+                        "url": episode["url"],
+                        "personalised": episode["personalised"],
+                        "reviewer": None,
+                        "decided_at": _iso(order.updated_at),
+                        "tag": "before_qc",
+                    }
+                )
+    rows.sort(key=lambda r: str(r["decided_at"]), reverse=True)
+    return rows
 
 
 def _render_images(order: Order, settings: Settings) -> dict[str, Path]:
@@ -415,8 +446,23 @@ def video(order_id: str, session: SessionDep, settings: SettingsDep) -> dict[str
             }
             for j in sorted(order.jobs, key=lambda j: j.created_at)
         ],
-        "audit": _audit_trail(session, order.id),
+        "qc_episodes": [
+            {
+                "id": e.id,
+                "number": e.episode_number,
+                "status": e.status,
+                "rendition": e.rendition,
+                "request_time": _iso(e.request_time),
+            }
+            for e in sorted(order.qc_episodes, key=lambda e: e.episode_number)
+        ],
+        "audit": _audit_trail(session, order.id, [e.id for e in order.qc_episodes]),
     }
+
+
+@api.get("/api/video/{order_id}/audit.csv")
+def video_audit_csv(order_id: str, session: SessionDep) -> Response:
+    return audit_csv(session, _order(session, order_id))
 
 
 @api.get("/api/artwork/{swap_id}")
@@ -436,41 +482,6 @@ def artwork(swap_id: str, session: SessionDep) -> dict[str, object]:
         "character": row.character_url,
         "audit": _audit_trail(session, row.id),
     }
-
-
-class QcDecision(BaseModel):
-    decision: Literal["approve", "reject", "redo"]
-    note: str = Field(default="", max_length=2000)
-
-
-@api.post("/api/video/{order_id}/qc")
-def decide(
-    order_id: str, body: QcDecision, session: SessionDep, settings: SettingsDep, user: ReviewerDep
-) -> dict[str, object]:
-    order = _order(session, order_id)
-    if order.status != OrderState.AWAITING_QC:
-        raise HTTPException(status.HTTP_409_CONFLICT, f"Order is {order.status}, not awaiting QC")
-    who = user.email
-    payload: dict[str, object] | None = {"note": body.note} if body.note else None
-    if body.decision == "approve":
-        order.status = OrderState.READY
-        audit(session, "order.qc_approved", who, "order", order.id, payload)
-        audit(session, "order.ready", who, "order", order.id)
-    elif body.decision == "reject":
-        order.status = OrderState.FAILED
-        audit(session, "order.qc_rejected", who, "order", order.id, payload)
-    else:
-        for episode in list(order.episodes):
-            session.delete(episode)
-        job = RenderJob(order_id=order.id, kind="FULL_RENDER", status=JobState.QUEUED, priority=5)
-        session.add(job)
-        order.status = OrderState.FULL_RENDERING
-        audit(session, "order.qc_redo", who, "order", order.id, payload)
-    session.commit()
-    if body.decision == "redo":
-        enqueue_full_render(job.id)
-    session.expire_all()
-    return video(order_id, session, settings)
 
 
 class Takedown(BaseModel):
@@ -496,6 +507,7 @@ def takedown(
         "artwork",
         row.id,
         {"note": body.note} if body.note else None,
+        actor_type="ops",
     )
     session.commit()
     return artwork(swap_id, session)
@@ -586,5 +598,6 @@ def pipeline(session: SessionDep, settings: SettingsDep) -> dict[str, object]:
     }
 
 
+api.include_router(qc_router)
 router.include_router(auth_router)
 router.include_router(api)

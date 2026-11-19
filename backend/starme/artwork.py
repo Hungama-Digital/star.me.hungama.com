@@ -37,8 +37,8 @@ import hashlib
 import logging
 import re
 import secrets
-from dataclasses import dataclass
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 import httpx
@@ -53,6 +53,7 @@ from starme.scene_cards import (
 from starme.scene_cards import (
     swap_prompt as card_swap_prompt,
 )
+from starme.services import is_test_account
 
 #: A selfie past this is refused before anything is uploaded. Matches the
 #: render path's portrait ceiling so the two cannot disagree.
@@ -375,6 +376,7 @@ def submit(
         artwork_url=portrait,
         landscape_artwork_url=landscape,
         status=QUEUED,
+        is_test=is_test_account(tester_reference),
     )
     session.add(row)
     session.flush()

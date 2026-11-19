@@ -18,7 +18,15 @@ from starme.episode_assembly import (
 )
 from starme.face_qa import crop_to_face, reference_embedding
 from starme.linode_storage import LinodeObjectStorage
-from starme.models import AuditEvent, EpisodeOutput, FirstLook, Order, RenderJob
+from starme.models import (
+    AuditEvent,
+    EpisodeOutput,
+    FirstLook,
+    Order,
+    QcEpisode,
+    QcRendition,
+    RenderJob,
+)
 from starme.render_pipeline import _asset_client, render_fn_for
 from starme.schemas import JobState, OrderState, SyntheticShell
 
@@ -30,11 +38,15 @@ def audit(
     subject_type: str,
     subject_reference: str,
     payload: dict[str, object] | None = None,
+    actor_type: str = "tester",
 ) -> None:
     session.add(
         AuditEvent(
+            # Set here, not by the database: now() is one value per transaction,
+            # and the audit trail must keep the order events happened in.
+            occurred_at=datetime.now(UTC),
             event_type=event_type,
-            actor_type="tester",
+            actor_type=actor_type,
             actor_reference=actor_reference,
             subject_type=subject_type,
             subject_reference=subject_reference,
@@ -42,6 +54,14 @@ def audit(
             payload_json=json.dumps(payload or {}, sort_keys=True),
         )
     )
+
+
+TEST_ACCOUNTS = Path(__file__).with_name("test_accounts.txt")
+
+
+def is_test_account(tester_reference: str) -> bool:
+    lines = TEST_ACCOUNTS.read_text().splitlines() if TEST_ACCOUNTS.is_file() else []
+    return tester_reference in {line.strip() for line in lines if line.strip()[:1] not in ("", "#")}
 
 
 def first_look_key(order: Order) -> str:
@@ -318,6 +338,77 @@ def complete_first_look(session: Session, job_id: str) -> None:
     session.commit()
 
 
+QC_RENDERING, QC_REVIEW = "RENDERING", "REVIEW"
+QC_SIGNED_OFF, QC_CANCELLED = "SIGNED_OFF", "CANCELLED"
+
+
+def _rendition_key(order: Order, number: int, rendition: int) -> str:
+    """Rendition 1 keeps the original name; later ones never overwrite it."""
+    suffix = "" if rendition <= 1 else f"-r{rendition}"
+    return f"orders/{order.id}/episode-{number}{suffix}.mp4"
+
+
+def enter_review(session: Session, order: Order, outputs: list[EpisodeOutput]) -> None:
+    """Each fresh output becomes the next rendition of its QC episode, in Review
+    and unclaimed. The request time is set once and never moves."""
+    now = datetime.now(UTC)
+    by_number = {e.episode_number: e for e in order.qc_episodes}
+    for output in outputs:
+        episode = by_number.get(output.episode_number)
+        if episode is None:
+            episode = QcEpisode(
+                order=order,
+                episode_number=output.episode_number,
+                request_time=order.created_at or now,
+                rendition=0,
+                status=QC_REVIEW,
+            )
+            session.add(episode)
+        episode.rendition += 1
+        episode.status = QC_REVIEW
+        episode.entered_review_at = now
+        episode.claimed_by = episode.claimed_at = episode.last_activity_at = None
+        episode.decided_at = None
+        session.add(
+            QcRendition(
+                episode=episode,
+                number=episode.rendition,
+                object_key=output.object_key,
+                checksum_sha256=output.checksum_sha256,
+                entered_review_at=now,
+            )
+        )
+        session.flush()
+        audit(
+            session,
+            "qc.entered_review",
+            "system",
+            "episode",
+            episode.id,
+            {"order": order.id, "episode": output.episode_number, "rendition": episode.rendition},
+            actor_type="system",
+        )
+
+
+def settle_order(session: Session, order: Order, actor: str = "system") -> None:
+    """The order status follows its episodes: rendering while any re-renders,
+    in QC while any waits, ready once every episode is decided and one signed off."""
+    states = {e.status for e in order.qc_episodes}
+    if not states:
+        return
+    before = order.status
+    if QC_RENDERING in states:
+        order.status = OrderState.FULL_RENDERING
+    elif QC_REVIEW in states:
+        order.status = OrderState.AWAITING_QC
+    elif QC_SIGNED_OFF in states:
+        order.status = OrderState.READY
+    else:
+        order.status = OrderState.CANCELED
+    if order.status != before and order.status in (OrderState.READY, OrderState.CANCELED):
+        audit(session, f"order.{order.status.lower()}", actor, "order", order.id, actor_type="ops")
+
+
 def complete_full_render(session: Session, job_id: str) -> None:
     job = session.get(RenderJob, job_id)
     if job is None or job.status == JobState.CANCELED:
@@ -330,6 +421,10 @@ def complete_full_render(session: Session, job_id: str) -> None:
     order = job.order
     order.status = OrderState.FULL_RENDERING
     session.flush()
+    # An Iterate re-renders only the episodes sent back; a first render does all.
+    sent_back = {e.episode_number for e in order.qc_episodes if e.status == QC_RENDERING}
+    renditions = {e.episode_number: e.rendition for e in order.qc_episodes}
+    outputs: list[EpisodeOutput] = []
     if settings.render_provider in REAL_PROVIDERS:
         try:
             shell, media_root, manifest, face_uri = _seedance_order_inputs(order, settings)
@@ -337,54 +432,67 @@ def complete_full_render(session: Session, job_id: str) -> None:
             episode_count = shell.episode_count
             if settings.render_episode_limit:
                 episode_count = min(episode_count, settings.render_episode_limit)
-            # Re-renders replace any earlier outputs for this order.
+            numbers = [n for n in range(1, episode_count + 1) if not sent_back or n in sent_back]
+            # Re-renders replace the live output; QcRendition keeps the history.
             for stale in list(order.episodes):
-                session.delete(stale)
+                if stale.episode_number in numbers:
+                    session.delete(stale)
             session.flush()
-            for number in range(1, episode_count + 1):
+            for number in numbers:
+                rendition = renditions.get(number, 0) + 1
                 shots = shots_for_episode(manifest, number, shell.role_character)
-                object_key = f"orders/{order.id}/episode-{number}.mp4"
+                object_key = _rendition_key(order, number, rendition)
                 destination = work_root / object_key
+                # A fresh reference per rendition: the verified-batch cache would
+                # otherwise hand an Iterate back the very output it rejected.
+                tag = f"ep{number}" if rendition <= 1 else f"ep{number}-r{rendition}"
                 assemble_episode(
                     master=media_root / "shells" / shell.id / f"episode-{number}.mp4",
                     shots=shots,
-                    work_dir=work_root / "orders" / order.id / "work" / f"ep{number}",
+                    work_dir=work_root / "orders" / order.id / "work" / tag,
                     destination=destination,
                     face_asset_uri=face_uri,
                     subject_video_desc=shell.role_video_desc,
                     extra_notes=shell.role_render_notes,
-                    reference_prefix=f"{order.id}-ep{number}",
+                    reference_prefix=f"{order.id}-{tag}",
                     settings=settings,
                     reference_portrait=_reference_portrait(order, settings),
-                lead_portrait=_lead_portrait(shell, media_root),
-                render=render_fn_for(settings),
+                    lead_portrait=_lead_portrait(shell, media_root),
+                    render=render_fn_for(settings),
                 )
-                session.add(
-                    EpisodeOutput(
-                        order_id=order.id,
-                        episode_number=number,
-                        object_key=object_key,
-                        checksum_sha256=hashlib.sha256(destination.read_bytes()).hexdigest(),
-                    )
+                output = EpisodeOutput(
+                    order_id=order.id,
+                    episode_number=number,
+                    object_key=object_key,
+                    checksum_sha256=hashlib.sha256(destination.read_bytes()).hexdigest(),
                 )
+                session.add(output)
+                outputs.append(output)
         except Exception as exc:  # noqa: BLE001 - report honestly, never fake readiness
             _fail_job(session, job, order, str(exc))
             return
     else:
-        for number in range(1, 4):
+        numbers = [n for n in range(1, 4) if not sent_back or n in sent_back]
+        for stale in list(order.episodes):
+            if stale.episode_number in numbers:
+                session.delete(stale)
+        session.flush()
+        for number in numbers:
             key = episode_key(order, number)
-            session.add(
-                EpisodeOutput(
-                    order_id=order.id,
-                    episode_number=number,
-                    object_key=key,
-                    checksum_sha256=hashlib.sha256(key.encode()).hexdigest(),
-                )
+            output = EpisodeOutput(
+                order_id=order.id,
+                episode_number=number,
+                object_key=key,
+                checksum_sha256=hashlib.sha256(key.encode()).hexdigest(),
             )
+            session.add(output)
+            outputs.append(output)
     job.status = JobState.COMPLETE
     job.completed_at = datetime.now(UTC)
     if settings.video_qc_gate:
-        order.status = OrderState.AWAITING_QC
+        session.flush()
+        enter_review(session, order, outputs)
+        settle_order(session, order)
         audit(session, "order.awaiting_qc", order.tester_reference, "order", order.id)
     else:
         order.status = OrderState.READY

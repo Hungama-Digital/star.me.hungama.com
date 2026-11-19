@@ -69,7 +69,7 @@ from starme.schemas import (
     SyntheticShell,
 )
 from starme.security import open_client, utcnow
-from starme.services import audit, cancel_active_jobs, register_face_asset
+from starme.services import audit, cancel_active_jobs, is_test_account, register_face_asset
 
 router = APIRouter()
 SettingsDependency = Annotated[Settings, Depends(get_settings)]
@@ -107,6 +107,7 @@ def owned_order(session: Session, order_id: str, client: ClientSession) -> Order
             selectinload(Order.jobs),
             selectinload(Order.first_look),
             selectinload(Order.episodes),
+            selectinload(Order.qc_episodes),
         )
     )
     if order is None:
@@ -118,6 +119,13 @@ def order_response(order: Order, settings: Settings) -> OrderResponse:
     # A video waiting for QC looks like it is still rendering to the App:
     # no episode links until a reviewer approves it in the CMS.
     held = order.status == OrderState.AWAITING_QC
+    # Per-episode sign off: only episodes a reviewer signed off reach the user.
+    signed = {e.episode_number for e in order.qc_episodes if e.status == "SIGNED_OFF"}
+    released = [
+        e
+        for e in sorted(order.episodes, key=lambda e: e.episode_number)
+        if (e.episode_number in signed if order.qc_episodes else not held)
+    ]
     first_look = None
     if order.first_look is not None:
         first_look = FirstLookResponse(
@@ -146,7 +154,7 @@ def order_response(order: Order, settings: Settings) -> OrderResponse:
                 settings,
             ),
         )
-        for episode in ([] if held else sorted(order.episodes, key=lambda e: e.episode_number))
+        for episode in released
     ]
     return OrderResponse(
         id=order.id,
@@ -384,6 +392,7 @@ def create_order(
         package_id=request.package_id,
         face_asset_id=request.face_asset_id,
         status=OrderState.QUEUED,
+        is_test=is_test_account(client.tester_reference),
     )
     session.add(order)
     session.flush()
