@@ -1,9 +1,15 @@
+import logging
+
 from redis import Redis
 from rq import Queue
 
 from starme.config import get_settings
 from starme.database import SessionLocal
 from starme.services import complete_first_look, complete_full_render
+
+# The rq worker only sets up its own logger; without this, starme INFO lines
+# (render progress, Higgsfield charges) never reach the worker log.
+logging.basicConfig(level=get_settings().log_level)
 
 
 def run_first_look(job_id: str) -> None:

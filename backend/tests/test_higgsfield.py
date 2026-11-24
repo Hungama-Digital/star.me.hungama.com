@@ -239,3 +239,11 @@ def test_api_key_file_switches_to_api_billing(
     assert settings.higgsfield_api_key.get_secret_value() == "key-from-file"
     with _swapper(settings, None) as swapper:
         assert isinstance(swapper, HiggsfieldClient)
+
+
+def test_charge_rounds_input_seconds_up() -> None:
+    from starme.higgsfield import charge_usd
+
+    assert charge_usd(9.04, "480p") == (10, 1.54)
+    assert charge_usd(6.0, "480p") == (6, 0.924)
+    assert charge_usd(4.2, "720p") == (5, 1.723)

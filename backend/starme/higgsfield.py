@@ -32,6 +32,7 @@ import base64
 import hashlib
 import json
 import logging
+import math
 import mimetypes
 import subprocess
 import time
@@ -56,6 +57,15 @@ APP = "/higgsfield/genjutsu/object-swap/v1.0"
 PAD_SECONDS = 1.5
 POLL_SECONDS = 10.0
 DONE = {"completed", "failed", "nsfw", "canceled"}
+# ponytail: list prices from the API's /estimate on 24/11/2026; there is no
+# balance endpoint, so cost is logged per swap from these. Re-check if they move.
+USD_PER_SECOND = {"480p": 0.154, "720p": 0.3446}
+
+
+def charge_usd(input_seconds: float, resolution: str) -> tuple[int, float]:
+    """Billed seconds (input length rounded up) and their API price."""
+    billed = math.ceil(round(input_seconds, 3))
+    return billed, round(billed * USD_PER_SECOND[resolution], 4)
 
 
 # Prabhakar's "Character sheet.docx" prompt, as run on 28/10/2026, with the
@@ -358,6 +368,17 @@ def execute_higgsfield_render(
         )
         url = client.result_url(request_id, timeout_seconds=settings.higgsfield_timeout_seconds)
         client.download(url, raw)
+    billed, usd = charge_usd(probe_media(padded).duration_seconds, settings.higgsfield_resolution)
+    LOGGER.info(
+        "higgsfield.charge request=%s reference=%s billing=%s resolution=%s "
+        "billed_seconds=%d usd=%.4f",
+        request_id,
+        spec.reference,
+        settings.higgsfield_billing,
+        settings.higgsfield_resolution,
+        billed,
+        usd,
+    )
     # Back to the source's exact length and frame size, so the structural gate
     # and the splice compare like for like.
     _run(
