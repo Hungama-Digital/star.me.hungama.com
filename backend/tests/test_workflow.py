@@ -114,3 +114,32 @@ def test_real_face_asset_is_rejected_while_sensitive_processing_is_disabled() ->
         },
     )
     assert response.status_code == 409
+
+
+def test_repeated_first_look_approval_queues_one_full_render(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 24/11: a client re-sending APPROVE while the render was still queued got
+    # 86 extra paid renders. Only the first approval may queue one.
+    from sqlalchemy import func, select
+
+    from starme.database import SessionLocal
+    from starme.models import RenderJob
+
+    queued: list[str] = []
+    monkeypatch.setattr("starme.api.enqueue_full_render", queued.append)
+    headers = authenticated_headers()
+    order = create_order(headers, create_consent(headers)).json()
+    url = f"/v1/orders/{order['id']}/first-look"
+
+    first = client.post(url, headers=headers, json={"decision": "APPROVE"})
+    again = client.post(url, headers=headers, json={"decision": "APPROVE"})
+
+    assert first.status_code == 200 and again.status_code == 409
+    with SessionLocal() as session:
+        jobs = session.scalar(
+            select(func.count()).where(
+                RenderJob.order_id == order["id"], RenderJob.kind == "FULL_RENDER"
+            )
+        )
+    assert len(queued) == 1 and jobs == 1

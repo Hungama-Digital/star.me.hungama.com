@@ -17,7 +17,7 @@ from fastapi import (
     status,
 )
 from fastapi.responses import FileResponse, HTMLResponse
-from sqlalchemy import select, text
+from sqlalchemy import select, text, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
@@ -433,11 +433,28 @@ def decide_first_look(
     order = owned_order(session, order_id, client)
     if order.status != OrderState.AWAITING_FIRST_LOOK or order.first_look is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "First look is not awaiting a decision")
+    # Claim the decision atomically: a double tap (or a client that re-sends)
+    # must not queue a second paid full render. Only one request moves the
+    # order out of AWAITING_FIRST_LOOK; the rest get 409.
+    target = (
+        OrderState.RETAKE_REQUIRED
+        if request.decision == FirstLookDecision.RETAKE
+        else OrderState.FULL_RENDERING
+    )
+    claimed = session.execute(
+        update(Order)
+        .where(Order.id == order.id, Order.status == OrderState.AWAITING_FIRST_LOOK)
+        .values(status=target)
+        .execution_options(synchronize_session=False)
+    ).rowcount
+    if not claimed:
+        session.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "First look is not awaiting a decision")
+    session.refresh(order)
     now = utcnow()
     order.first_look.decided_at = now
     if request.decision == FirstLookDecision.RETAKE:
         order.first_look.status = "RETAKE"
-        order.status = OrderState.RETAKE_REQUIRED
         audit(session, "first_look.retake", client.tester_reference, "order", order.id)
         session.commit()
         return order_response(owned_order(session, order_id, client), settings)

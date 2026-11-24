@@ -16,4 +16,5 @@ device-fresh-2
 a2-verify
 a2-urls
 open-access
-Amol-upload-test
+# Amol, 24/11 Higgsfield API episode test (device Amol-upload-test)
+open-device-58e50eaea0a1e7c5
