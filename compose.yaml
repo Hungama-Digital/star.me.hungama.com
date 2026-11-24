@@ -30,7 +30,11 @@ services:
 
   api:
     build: .
-    env_file: .env
+    env_file:
+      - .env
+      # Optional: the Higgsfield API key file (see .env.example).
+      - path: .env.higgsfield
+        required: false
     environment:
       STARME_DATABASE_URL: postgresql+psycopg://starme:${STARME_POSTGRES_PASSWORD:-starme_local_only}@postgres:5432/starme
       STARME_REDIS_URL: redis://redis:6379/0
@@ -57,7 +61,11 @@ services:
 
   worker:
     build: .
-    env_file: .env
+    env_file:
+      - .env
+      # Optional: the Higgsfield API key file (see .env.example).
+      - path: .env.higgsfield
+        required: false
     environment:
       STARME_DATABASE_URL: postgresql+psycopg://starme:${STARME_POSTGRES_PASSWORD:-starme_local_only}@postgres:5432/starme
       STARME_REDIS_URL: redis://redis:6379/0

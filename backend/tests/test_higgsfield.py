@@ -219,3 +219,23 @@ def test_dashboard_failure_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("starme.higgsfield.subprocess.run", fake_run)
     with pytest.raises(RuntimeError, match="ended failed"):
         HiggsfieldCli().result_url("job-9", timeout_seconds=60)
+
+
+def test_api_key_file_switches_to_api_billing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from starme.higgsfield import HiggsfieldClient, _swapper
+
+    (tmp_path / ".env.higgsfield").write_text(
+        "STARME_HIGGSFIELD_BILLING=api\nSTARME_HIGGSFIELD_API_KEY=key-from-file\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("STARME_HIGGSFIELD_BILLING")
+    monkeypatch.delenv("STARME_HIGGSFIELD_API_KEY")
+
+    settings = Settings()
+    assert settings.higgsfield_billing == "api"
+    assert settings.higgsfield_api_key is not None
+    assert settings.higgsfield_api_key.get_secret_value() == "key-from-file"
+    with _swapper(settings, None) as swapper:
+        assert isinstance(swapper, HiggsfieldClient)
