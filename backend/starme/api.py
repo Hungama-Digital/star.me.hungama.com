@@ -42,6 +42,7 @@ from starme.models import (
     Order,
     RenderJob,
 )
+from starme.qc import needs_you_card
 from starme.schemas import (
     ArtworkSwapBatchCreateRequest,
     ArtworkSwapBatchResponse,
@@ -51,6 +52,7 @@ from starme.schemas import (
     ConsentCreateRequest,
     ConsentResponse,
     EpisodeResponse,
+    EpisodeStatusResponse,
     FaceAssetResponse,
     FirstLookDecision,
     FirstLookDecisionRequest,
@@ -174,6 +176,14 @@ def order_response(order: Order, settings: Settings) -> OrderResponse:
             for job in sorted(order.jobs, key=lambda item: item.created_at)
         ],
         episodes=episodes,
+        episode_status=[
+            EpisodeStatusResponse(
+                episode_number=e.episode_number,
+                status={"SIGNED_OFF": "READY", "CANCELLED": "CANCELLED"}.get(e.status, "MAKING"),
+                needs_you=needs_you_card(e),
+            )
+            for e in sorted(order.qc_episodes, key=lambda e: e.episode_number)
+        ],
     )
 
 

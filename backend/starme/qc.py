@@ -70,6 +70,47 @@ RENDER_TYPES = {
     "FREE_RERENDER": "Free re-render",
     "SUPPORT_RERENDER": "Support re-render",
 }
+# ponytail: card copy drafted by Engineering; Product signs off the wording.
+CANCEL_COPY = {
+    "Source episode problem": "There was a problem with the original episode, so we could not "
+    "make yours.",
+    "Render provider outage": "Our video service was down, so we could not make your episode.",
+    "Legal or safety hold": "We could not make this episode with your photo.",
+    "Other": "Something went wrong on our side, so we could not make your episode.",
+}
+#: The cancel table: what goes back to the user, by how the render started.
+CANCEL_RETURNS: dict[str, Literal["SLOT", "FREE_RERENDER"] | None] = {
+    "FIRST_RENDER": "SLOT",
+    "FREE_RERENDER": "FREE_RERENDER",
+    "SUPPORT_RERENDER": None,
+}
+RETURN_COPY = {
+    "SLOT": " Your slot is back, so you can try again.",
+    "FREE_RERENDER": " Your free re-render is back, so you can ask again.",
+    None: " Our support team will contact you.",
+}
+
+
+def needs_you_card(episode: QcEpisode) -> dict[str, object] | None:
+    """The App's Needs you card for a cancelled episode, from its latest
+    Cancel decision and how the render started. None unless cancelled."""
+    if episode.status != QC_CANCELLED:
+        return None
+    cancel = max(
+        (d for d in episode.decisions if d.decision == "CANCEL"),
+        key=lambda d: d.rendition,
+        default=None,
+    )
+    reason = cancel.cancel_reason if cancel and cancel.cancel_reason else "Other"
+    returned = CANCEL_RETURNS.get(episode.render_type, "SLOT")
+    return {
+        "title": f"Episode {episode.episode_number} could not be made",
+        "body": CANCEL_COPY.get(reason, CANCEL_COPY["Other"]) + RETURN_COPY[returned],
+        "returned": returned,
+        "action": "CONTACT_SUPPORT" if returned is None else "TRY_AGAIN",
+    }
+
+
 DECISION_EVENTS = {"SIGN_OFF": "qc.signed_off", "ITERATE": "qc.iterated", "CANCEL": "qc.cancelled"}
 
 
@@ -571,9 +612,16 @@ def decide(
     if body.decision == "CANCEL":
         payload["reason"] = body.cancel_reason
         payload["code"] = "operator_cancelled"
-        # The user outcome (slot back, Needs you card, push) waits on the App
-        # slot and notification services: Phase 3.
-        payload["user_outcome"] = "pending: slot and notification services not connected"
+        # Backend's cancel table (Product, 24/11/2026 answer 7). The card and
+        # chip are served on the order; the balance and push live with Fast TV.
+        returned = CANCEL_RETURNS.get(episode.render_type, "SLOT")
+        payload["user_outcome"] = {
+            "card": "written",
+            "chip": "CANCELLED",
+            "returned": returned or "nothing (support re-render)",
+            "balance": "owed: no balance service connected yet" if returned else "unchanged",
+            "push": "not sent: Fast TV push stack not connected",
+        }
     audit(
         session,
         DECISION_EVENTS[body.decision],

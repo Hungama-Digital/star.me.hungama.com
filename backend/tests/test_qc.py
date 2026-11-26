@@ -349,3 +349,30 @@ def test_support_rerender_needs_admin_a_ticket_and_queues_one_render(
     assert len(queued) == 1
     assert client.post(url, headers=OFFICE, json=body).status_code == 409  # no second render
     assert len(queued) == 1
+
+
+def test_cancel_shows_the_user_a_needs_you_card_and_episode_chips() -> None:
+    """Product 24/11/2026 answers 5 and 7: per-episode chips, and Backend
+    applies the cancel table (first render: the slot goes back)."""
+    headers = authenticated_headers()
+    order_id = rendered_order(headers)
+    ep1, ep2, _ = (e["id"] for e in episodes_of(order_id))
+    assert claim_next() == ep1 and decide(ep1, "SIGN_OFF").status_code == 200
+    assert claim_next() == ep2
+    cancelled = decide(
+        ep2, "CANCEL", ONE_FAIL, cancel_reason="Render provider outage", note="provider down"
+    )
+    assert cancelled.status_code == 200
+
+    order = client.get(f"/v1/orders/{order_id}", headers=headers).json()
+    chips = {c["episode_number"]: c for c in order["episode_status"]}
+    assert [chips[n]["status"] for n in (1, 2, 3)] == ["READY", "CANCELLED", "MAKING"]
+    card = chips[2]["needs_you"]
+    assert card["returned"] == "SLOT" and card["action"] == "TRY_AGAIN"
+    assert "video service was down" in card["body"] and "slot is back" in card["body"]
+    assert chips[1]["needs_you"] is None
+    assert [e["episode_number"] for e in order["episodes"]] == [1]
+
+    audit = client.get(f"/ops/api/video/{order_id}", headers=OFFICE).json()["audit"]
+    outcome = next(a for a in audit if a["type"] == "qc.cancelled")["payload"]["user_outcome"]
+    assert outcome["returned"] == "SLOT" and outcome["card"] == "written"

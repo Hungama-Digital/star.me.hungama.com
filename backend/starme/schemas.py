@@ -1,5 +1,6 @@
 from datetime import datetime
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -121,6 +122,27 @@ class JobResponse(BaseModel):
     failure_reason: str | None
 
 
+class NeedsYouCard(BaseModel):
+    """What the App shows when QC cancels an episode (Product, 24/11/2026
+    answer 7). The App only displays it; Backend decides the outcome."""
+
+    title: str
+    body: str
+    #: SLOT (first render) or FREE_RERENDER is owed back to the user; None
+    #: for a support re-render, which changes nothing.
+    returned: Literal["SLOT", "FREE_RERENDER"] | None
+    action: Literal["TRY_AGAIN", "CONTACT_SUPPORT"]
+
+
+class EpisodeStatusResponse(BaseModel):
+    """The per-episode chip. QC is invisible to the user: Review shows as
+    MAKING, like rendering."""
+
+    episode_number: int
+    status: Literal["MAKING", "READY", "CANCELLED"]
+    needs_you: NeedsYouCard | None = None
+
+
 class OrderResponse(BaseModel):
     id: str
     status: OrderState
@@ -130,6 +152,7 @@ class OrderResponse(BaseModel):
     first_look: FirstLookResponse | None
     jobs: list[JobResponse]
     episodes: list[EpisodeResponse]
+    episode_status: list[EpisodeStatusResponse] = []
 
 
 class FirstLookDecision(StrEnum):
