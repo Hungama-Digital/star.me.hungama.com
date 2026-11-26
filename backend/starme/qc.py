@@ -616,6 +616,85 @@ def decide(
     return detail(episode_id, session, settings, user)
 
 
+class SupportRerender(BaseModel):
+    ticket_id: str = Field(min_length=1, max_length=100)
+    #: When Support accepted the ticket: the 12 hour clock starts here.
+    accepted_at: datetime
+
+
+@router.post("/episode/{episode_id}/support-rerender")
+def support_rerender(
+    episode_id: str,
+    body: SupportRerender,
+    session: SessionDep,
+    settings: SettingsDep,
+    user: Annotated[OpsUser, require("admin")],
+) -> dict[str, object]:
+    """Engineering starts a support re-render from a Support ticket (Product,
+    24/11/2026 answer 11). One paid full render of this episode; it comes
+    back to Review as the next rendition with the clock from acceptance."""
+    now = datetime.now(UTC)
+    accepted = body.accepted_at if body.accepted_at.tzinfo else body.accepted_at.replace(tzinfo=UTC)
+    if accepted > now + timedelta(minutes=5):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY, "Acceptance time is in the future"
+        )
+    episode = _episode(session, episode_id)
+    # Atomic, so a double click cannot queue two paid renders.
+    started = session.execute(
+        update(QcEpisode)
+        .where(
+            QcEpisode.id == episode.id,
+            QcEpisode.status.in_([QC_SIGNED_OFF, QC_CANCELLED]),
+        )
+        .values(
+            status=QC_RENDERING,
+            render_type="SUPPORT_RERENDER",
+            request_time=accepted,
+            decided_at=None,
+            claimed_by=None,
+            claimed_at=None,
+            last_activity_at=None,
+        )
+        .execution_options(synchronize_session=False)
+    ).rowcount
+    if started != 1:
+        session.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Only a signed off or cancelled episode can be re-rendered"
+        )
+    audit(
+        session,
+        "qc.support_rerender",
+        user.email,
+        "episode",
+        episode.id,
+        {"ticket": body.ticket_id, "accepted_at": accepted.isoformat()},
+        actor_type="ops",
+    )
+    queued = session.scalar(
+        select(RenderJob).where(
+            RenderJob.order_id == episode.order_id,
+            RenderJob.kind == "FULL_RENDER",
+            RenderJob.status == JobState.QUEUED,
+        )
+    )
+    job = None
+    if queued is None:
+        job = RenderJob(
+            order_id=episode.order_id, kind="FULL_RENDER", status=JobState.QUEUED, priority=5
+        )
+        session.add(job)
+    session.flush()
+    session.expire_all()
+    settle_order(session, _episode(session, episode_id).order, user.email)
+    session.commit()
+    if job is not None:
+        enqueue_full_render(job.id)
+    session.expire_all()
+    return detail(episode_id, session, settings, user)
+
+
 @router.get("/alerts")
 def alerts(session: SessionDep, user: UserDep) -> list[dict[str, object]]:
     """Red and breached episodes, for the banner every QC lead sees."""

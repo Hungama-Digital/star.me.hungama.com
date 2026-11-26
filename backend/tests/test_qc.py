@@ -319,3 +319,33 @@ def test_final_encode_burns_the_label(monkeypatch: pytest.MonkeyPatch, tmp_path:
     assert str(episode_assembly.AI_LABEL) not in plain
     assert str(episode_assembly.AI_LABEL) in labelled and episode_assembly.AI_LABEL.is_file()
     assert "overlay=W-w-32:64" in " ".join(labelled)
+
+
+def test_support_rerender_needs_admin_a_ticket_and_queues_one_render(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Product 24/11/2026 answer 11: Engineering starts a support re-render
+    with the ticket ID; the 12 hour clock starts at the ticket's acceptance."""
+    queued: list[str] = []
+    monkeypatch.setattr("starme.qc.enqueue_full_render", queued.append)
+    rendered_order(authenticated_headers())
+    episode = claim_next()
+    assert decide(episode, "SIGN_OFF").status_code == 200
+    url = f"/ops/api/qc/episode/{episode}/support-rerender"
+    accepted = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
+    body = {"ticket_id": "SUP-123", "accepted_at": accepted}
+
+    assert client.post(url, headers=OFFICE, json=body).status_code == 403  # reviewer
+    member("eng@hungama.com", "admin")
+    assert sign_in("eng@hungama.com") == 200
+    future = {**body, "accepted_at": (datetime.now(UTC) + timedelta(hours=1)).isoformat()}
+    assert client.post(url, headers=OFFICE, json=future).status_code == 422
+
+    started = client.post(url, headers=OFFICE, json=body)
+    assert started.status_code == 200
+    page = started.json()
+    assert page["status"] == "RENDERING" and page["render_type"] == "Support re-render"
+    assert datetime.fromisoformat(page["request_time"]) == datetime.fromisoformat(accepted)
+    assert len(queued) == 1
+    assert client.post(url, headers=OFFICE, json=body).status_code == 409  # no second render
+    assert len(queued) == 1

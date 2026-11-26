@@ -294,6 +294,9 @@ async function epView(id) {
   const live = d.status === 'REVIEW', mine = d.mine && live;
   const state = { checks: Array(8).fill(null), decision: 'SIGN_OFF', pins: [] };
   let notice = '';
+  // Support re-render (Engineering, from a Support ticket): admin only, one paid render.
+  const supportForm = me && me.role === 'admin' && ['SIGNED_OFF', 'CANCELLED'].includes(d.status)
+    ? `<form class="note row" id="support" style="flex-wrap:wrap"><strong style="color:var(--ink)">Support re-render</strong><input name="ticket" placeholder="Ticket ID" required maxlength="100"><label class="muted">Accepted at <input name="accepted" type="datetime-local" required></label><button class="btn">Start re-render</button></form>` : '';
   if (live && d.claimed_by && !d.mine) notice = `<div class="note"><strong style="color:var(--ink)">In review by ${esc(d.claimed_by)}</strong> · read only</div>`;
   else if (live && !d.claimed_by) {
     const take = d.take_first ? `Take the ${hhmm(d.take_first.request_time)} episode first: <a href="#/ep/${esc(d.take_first.id)}">${esc(d.take_first.name)} · ${showEp(d.take_first)}</a>.` : '';
@@ -325,7 +328,7 @@ async function epView(id) {
       ${r.number !== current.number ? `<button class="btn sm" data-play="${safeUrl(r.url)}" style="margin-top:6px">Play rendition ${r.number}</button>` : ''}</div>`;
   }).join('');
   view.innerHTML = `<div><a href="#/qc">QC queue</a> <span class="muted">/ <a href="#/video/${esc(o.id)}">${esc(o.name)}</a> / Episode ${d.episode}</span></div>` +
-  head(`${esc(d.render_type)} · rendition ${d.rendition}${d.claimed_by ? ' · claimed by ' + esc(d.claimed_by) : ''}`, `${esc(d.name)} · ${showEp(d)} ${pill(d.status)}${testTag(d)}`, live || d.status === 'RENDERING' ? clock(d.deadline) : '') + notice + `
+  head(`${esc(d.render_type)} · rendition ${d.rendition}${d.claimed_by ? ' · claimed by ' + esc(d.claimed_by) : ''}`, `${esc(d.name)} · ${showEp(d)} ${pill(d.status)}${testTag(d)}`, live || d.status === 'RENDERING' ? clock(d.deadline) : '') + notice + supportForm + `
   <div class="grid2" style="align-items:start">
     <section class="card" style="display:flex;flex-direction:column;gap:12px">
       ${current ? `<video id="player" controls preload="metadata" src="${safeUrl(current.url)}"></video>
@@ -351,6 +354,14 @@ async function epView(id) {
   const assign = $('#assign');
   if (assign) assign.onsubmit = (e) => { e.preventDefault(); api('qc/episode/' + encodeURIComponent(id) + '/reassign', { to: new FormData(e.target).get('to') }).then(() => epView(id)).catch((x) => alert(x.message)); };
   const leadRelease = $('#leadRelease');
+  const support = $('#support');
+  if (support) support.onsubmit = (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    if (!confirm('This starts one paid full render of this episode. Continue?')) return;
+    api('qc/episode/' + encodeURIComponent(id) + '/support-rerender', { ticket_id: f.get('ticket'), accepted_at: new Date(f.get('accepted')).toISOString() })
+      .then(() => epView(id)).catch((x) => alert(x.message));
+  };
   if (leadRelease) leadRelease.onclick = () => api('qc/episode/' + encodeURIComponent(id) + '/release', {}).then(() => epView(id)).catch((x) => alert(x.message));
   // Keyboard: Space, arrows and 1 to 8, never while typing in a field.
   document.onkeydown = (e) => {
