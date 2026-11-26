@@ -332,7 +332,7 @@ async function epView(id) {
       <div class="muted" style="font-size:12px"><span class="kbd">Space</span> play or pause · <span class="kbd">←</span> <span class="kbd">→</span> one frame · Speed <select id="speed" style="min-height:30px"><option>0.5</option><option selected>1</option><option>2</option></select></div>` : '<p class="muted">No output yet.</p>'}
       <div class="row" style="flex-wrap:nowrap;align-items:flex-start">${selfieBox(o, 120)}
         ${o.render_images.includes('sheet') ? `<a href="${imgUrl(o.id, 'sheet')}" target="_blank" style="flex:1"><img src="${imgUrl(o.id, 'sheet')}" alt="Character sheet sent to the render provider" style="width:100%;border-radius:10px;border:1px solid var(--line)"></a>` : '<div class="ph" style="flex:1;min-height:120px">No character sheet</div>'}</div>
-      <div class="row"><span class="lbl">Scores</span><span class="pill p-r">Scores missing</span><span class="muted" style="font-size:12px">Identity and safety scores per shot arrive in Phase 2</span></div>
+      <div class="row"><span class="lbl">Scores</span>${(d.warnings || []).map(w => `<span class="pill p-r">${esc(w)}</span>`).join(' ')}<span class="muted" style="font-size:12px">${d.lock && d.warnings && d.warnings.includes(d.lock) ? 'Locks Sign off (release mode on)' : 'Shown for information; closed beta does not lock on these'}</span></div>
       <div class="muted" style="font-size:12px">Consent ${esc(o.consent.version)} accepted ${when(o.consent.accepted_at)}${o.consent.revoked_at ? ' · <span class="pill p-r">Withdrawn</span>' : ''}</div>
     </section>
     <section style="display:flex;flex-direction:column;gap:16px">

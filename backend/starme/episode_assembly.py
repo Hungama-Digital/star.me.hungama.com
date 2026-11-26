@@ -323,20 +323,40 @@ def unfilled_mask_percentage(swapped: Path, source: Path, *, interval: float = 0
     return worst
 
 
-def _concat_encode(parts: list[Path], destination: Path, *, width: int, height: int) -> Path:
+# Burned into every finished episode (Product, 24/11/2026: no label, no Sign off).
+# A pre-rendered PNG, so the image needs no fonts for ffmpeg drawtext.
+AI_LABEL = Path(__file__).with_name("ai-label.png")
+
+
+def _concat_encode(
+    parts: list[Path], destination: Path, *, width: int, height: int, label: bool = False
+) -> Path:
     """Concatenate parts with a re-encode.
 
     Stream-copy concat corrupts when segment encoder parameters differ (live
     failure on 21 August 2026); a single re-encode normalises everything.
+    ``label`` burns AI_LABEL into the top-right corner in the same encode.
     """
     destination.parent.mkdir(parents=True, exist_ok=True)
     listing = destination.with_suffix(".concat.txt")
     listing.write_text("".join(f"file '{path}'\n" for path in parts))
     probe = probe_media(parts[0])
     audio = ["-c:a", "aac", "-b:a", "192k"] if probe.has_audio else ["-an"]
+    video = f"scale={width}:{height},fps={_FPS}"
+    filters = ["-vf", video]
+    label_input: list[str] = []
+    if label:
+        margin = round(width * 0.03)
+        label_input = ["-i", str(AI_LABEL)]
+        filters = [
+            "-filter_complex",
+            f"[1:v]scale={round(width * 0.34)}:-1[l];[0:v]{video}[v];"
+            f"[v][l]overlay=W-w-{margin}:{margin * 2}",
+        ]
     _run(
         ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(listing)]
-        + ["-vf", f"scale={width}:{height},fps={_FPS}"]
+        + label_input
+        + filters
         + _ENCODE
         + audio
         + ["-movflags", "+faststart", str(destination)]
@@ -674,6 +694,7 @@ def assemble_episode(
         work_dir / f"{reference_prefix}-assembled-silent.mp4",
         width=width,
         height=height,
+        label=True,
     )
     audio = _extract_audio(master, work_dir / f"{reference_prefix}-original.m4a")
     final = remux_original_audio(silent, audio, destination)

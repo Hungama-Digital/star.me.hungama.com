@@ -292,15 +292,25 @@ def next_item(body: NextBody, session: SessionDep, user: ReviewerDep) -> dict[st
     raise HTTPException(status.HTTP_409_CONFLICT, "The queue is busy, try again")
 
 
+# Not delivered yet (CineIQ): every episode is missing these until they are.
+MISSING_PROVENANCE = ["Scores missing", "Provenance missing"]
+
+
 def _lock(episode: QcEpisode, settings: Settings) -> str | None:
     """First failed or missing condition for Sign off (Requirement 6), or None.
-    Scores, C2PA, watermark and AI label arrive in Phase 2 and do not lock yet."""
+    Consent, face reference and the AI label always lock. Scores, C2PA and
+    watermark lock only with qa_score_gate on (public launch)."""
     from starme.ops import _render_images
 
     if episode.order.consent is None or episode.order.consent.revoked_at is not None:
         return "Consent withdrawn"
     if "sheet" not in _render_images(episode.order, settings):
         return "Face reference missing"
+    current = next((r for r in episode.renditions if r.number == episode.rendition), None)
+    if current is None or not current.ai_label:
+        return "AI label missing"
+    if settings.qa_score_gate:
+        return MISSING_PROVENANCE[0]
     return None
 
 
@@ -330,6 +340,8 @@ def detail(
         "take_first": take_first,
         "is_lead": is_lead(user),
         "lock": _lock(episode, settings),
+        # Shown in red; they lock Sign off only once qa_score_gate is on.
+        "warnings": MISSING_PROVENANCE,
         "checks": CHECKS,
         "cancel_reasons": CANCEL_REASONS,
         "renditions": [

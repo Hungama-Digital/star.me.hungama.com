@@ -164,6 +164,8 @@ class QcRendition(Base):
     entered_review_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    #: The "Made with StarME AI" label is burned in (real renders only).
+    ai_label: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     episode: Mapped[QcEpisode] = relationship(back_populates="renditions")
 
 

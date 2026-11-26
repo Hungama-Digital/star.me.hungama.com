@@ -31,6 +31,16 @@ def gate_and_sheet(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     sheet = tmp_path / "sheet.png"
     sheet.write_bytes(b"S")
     monkeypatch.setattr("starme.ops._render_images", lambda order, settings: {"sheet": sheet})
+    # Stub renders carry no burned-in label; treat them as labelled here and
+    # cover the unlabelled case in its own test.
+    import starme.services as services
+
+    real_enter = services.enter_review
+    monkeypatch.setattr(
+        services,
+        "enter_review",
+        lambda session, order, outputs, ai_label=False: real_enter(session, order, outputs, True),
+    )
 
 
 def episodes_of(order_id: str) -> list[dict[str, object]]:
@@ -267,3 +277,45 @@ def test_waiting_for_user_is_not_counted_as_rendering() -> None:
     create_order(headers, create_consent(headers))  # inline: lands at first look
     now = client.get("/ops/api/overview", headers=OFFICE).json()["now_by_status"]
     assert now == {"AWAITING_FIRST_LOOK": 1}
+
+
+def test_no_ai_label_no_sign_off_and_the_score_gate_switch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Product 24/11/2026 answer 1: the label always locks; scores and
+    provenance lock only once release mode (qa_score_gate) is on."""
+    from starme.models import QcRendition
+
+    rendered_order(authenticated_headers())
+    episode = claim_next()
+    page = client.get(f"/ops/api/qc/episode/{episode}", headers=OFFICE).json()
+    assert page["lock"] is None
+    assert page["warnings"] == ["Scores missing", "Provenance missing"]
+
+    monkeypatch.setattr(get_settings(), "qa_score_gate", True)
+    assert decide(episode, "SIGN_OFF").json()["detail"] == "Scores missing"
+    monkeypatch.setattr(get_settings(), "qa_score_gate", False)
+
+    with SessionLocal() as session:
+        for rendition in session.query(QcRendition).filter_by(qc_episode_id=episode):
+            rendition.ai_label = False
+        session.commit()
+    assert decide(episode, "SIGN_OFF").json()["detail"] == "AI label missing"
+
+
+def test_final_encode_burns_the_label(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    from starme import episode_assembly
+    from starme.media_pipeline import MediaProbe
+
+    commands: list[list[str]] = []
+    monkeypatch.setattr(episode_assembly, "_run", commands.append)
+    monkeypatch.setattr(
+        episode_assembly, "probe_media", lambda _: MediaProbe(5, 1080, 1920, "h264", False)
+    )
+    part = tmp_path / "p.mp4"
+    episode_assembly._concat_encode([part], tmp_path / "a.mp4", width=1080, height=1920)
+    episode_assembly._concat_encode([part], tmp_path / "b.mp4", width=1080, height=1920, label=True)
+    plain, labelled = commands
+    assert str(episode_assembly.AI_LABEL) not in plain
+    assert str(episode_assembly.AI_LABEL) in labelled and episode_assembly.AI_LABEL.is_file()
+    assert "overlay=W-w-32:64" in " ".join(labelled)

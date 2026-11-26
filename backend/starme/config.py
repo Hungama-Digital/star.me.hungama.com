@@ -123,6 +123,10 @@ class Settings(BaseSettings):
     # Finished videos wait in AWAITING_QC until a reviewer approves them in
     # the CMS. Artwork is never gated.
     video_qc_gate: bool = True
+    # Release mode (Product, 24/11/2026). Off = closed beta: missing scores,
+    # C2PA and watermark show in red but do not lock Sign off. Must be on
+    # before public launch. Flip in the server .env, no release needed.
+    qa_score_gate: bool = False
     # The CMS has no login: it is reachable only from these networks, judged
     # by the X-Real-IP nginx sets from $remote_addr (clients cannot forge it).
     ops_allowed_networks: str = "10.0.0.0/8,127.0.0.1/32"

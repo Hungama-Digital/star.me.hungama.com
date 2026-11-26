@@ -348,7 +348,9 @@ def _rendition_key(order: Order, number: int, rendition: int) -> str:
     return f"orders/{order.id}/episode-{number}{suffix}.mp4"
 
 
-def enter_review(session: Session, order: Order, outputs: list[EpisodeOutput]) -> None:
+def enter_review(
+    session: Session, order: Order, outputs: list[EpisodeOutput], ai_label: bool = False
+) -> None:
     """Each fresh output becomes the next rendition of its QC episode, in Review
     and unclaimed. The request time is set once and never moves."""
     now = datetime.now(UTC)
@@ -376,6 +378,7 @@ def enter_review(session: Session, order: Order, outputs: list[EpisodeOutput]) -
                 object_key=output.object_key,
                 checksum_sha256=output.checksum_sha256,
                 entered_review_at=now,
+                ai_label=ai_label,
             )
         )
         session.flush()
@@ -491,7 +494,8 @@ def complete_full_render(session: Session, job_id: str) -> None:
     job.completed_at = datetime.now(UTC)
     if settings.video_qc_gate:
         session.flush()
-        enter_review(session, order, outputs)
+        # Only the real assembly burns the label; stub outputs stay unlabelled.
+        enter_review(session, order, outputs, settings.render_provider in REAL_PROVIDERS)
         settle_order(session, order)
         audit(session, "order.awaiting_qc", order.tester_reference, "order", order.id)
     else:
