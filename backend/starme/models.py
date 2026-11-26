@@ -282,6 +282,9 @@ class ArtworkSwap(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: Daily QC spot check (closed beta releases artwork ungated).
+    spot_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    spot_checked_by: Mapped[str | None] = mapped_column(String(255))
     selfie: Mapped["AppSelfie | None"] = relationship(back_populates="swaps")
 
 

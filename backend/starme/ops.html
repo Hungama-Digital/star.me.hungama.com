@@ -409,17 +409,22 @@ async function artDetail(id) {
   const d = await api('artwork/' + encodeURIComponent(id));
   const img = (u, label) => u ? `<figure style="margin:0"><img class="art" src="${safeUrl(u)}" alt="${label}" loading="lazy"><figcaption class="muted" style="margin-top:6px">${label}</figcaption></figure>` : '';
   view.innerHTML = `<div><a href="#/artwork">Artwork feed</a> <span class="muted">/ ${esc(d.id)}</span></div>` +
-  head('Artwork · released automatically, no QC gate yet', esc(d.name) + ' ' + pill(d.status, d.detail) + testTag(d),
-    d.status === 'succeeded' && canAct() ? '<button class="btn bad" id="down">Take down</button>' : '') + `
-  <div class="card"><div class="muted">${esc(d.title)} · ${esc(d.user)} · submitted ${when(d.created_at)} · took ${dur(d.seconds)} · ${d.attempts} attempt(s)</div>${d.detail ? `<div class="err" style="margin-top:10px">${esc(d.detail)}</div>` : ''}</div>
+  head('Artwork · released automatically; QC lead spot checks daily by 12:00 IST', esc(d.name) + ' ' + pill(d.status, d.detail) + testTag(d),
+    d.status === 'succeeded' && canAct() ? (d.spot_checked_at ? '' : '<button class="btn" id="spot">Mark spot checked</button> ') + '<button class="btn bad" id="down">Take down</button>' : '') + `
+  <div class="card"><div class="muted">${esc(d.title)} · ${esc(d.user)} · submitted ${when(d.created_at)} · took ${dur(d.seconds)} · ${d.attempts} attempt(s)${d.spot_checked_at ? ' · spot checked by ' + esc(d.spot_checked_by) + ' ' + when(d.spot_checked_at) : ''}</div>${d.detail ? `<div class="err" style="margin-top:10px">${esc(d.detail)}</div>` : ''}</div>
   <div class="cards">${img(d.image, 'Selfie')}${img(d.result, 'Result')}${img(d.landscape, 'Landscape')}${img(d.character, 'Character')}${img(d.template, 'Original artwork')}</div>
   <div class="card"><h2 style="margin-bottom:8px">Audit trail</h2>${auditList(d.audit)}</div>`;
   retryImages();
   const down = $('#down');
   if (down) down.onclick = async () => {
-    const note = prompt('Why is this artwork being taken down? The user will see it as failed.');
+    const note = prompt('Why is this artwork being taken down? It is hidden from the user now and a new one is generated.');
     if (note === null) return;
     await api('artwork/' + encodeURIComponent(id) + '/takedown', { note }).catch((e) => alert(e.message));
+    artDetail(id).catch(fail);
+  };
+  const spot = $('#spot');
+  if (spot) spot.onclick = async () => {
+    await api('artwork/' + encodeURIComponent(id) + '/spot-check', {}).catch((e) => alert(e.message));
     artDetail(id).catch(fail);
   };
 }
@@ -487,20 +492,23 @@ async function qcDone() {
 }
 
 // Artwork feed
-const feed = { status: '', test: false };
+const feed = { status: '', test: false, spot: '' };
 async function artworkFeed() {
   const p = new URLSearchParams({ kind: 'artwork', limit: 60, test: feed.test });
   if (feed.status) p.set('status', feed.status);
+  if (feed.spot) p.set('spot', feed.spot);
   const d = await api('entries?' + p);
-  const f = [['', 'All'], ['succeeded', 'Released'], ['running', 'Generating'], ['failed', 'Failed or taken down']].map(([s, l]) => `<button class="btn ${s === feed.status ? 'sel' : ''}" data-st="${s}">${l}</button>`).join('');
+  const f = [['', 'All'], ['succeeded', 'Released'], ['running', 'Generating'], ['failed', 'Failed']].map(([s, l]) => `<button class="btn ${s === feed.status && !feed.spot ? 'sel' : ''}" data-st="${s}">${l}</button>`).join('')
+    + [['unchecked', 'Not spot checked'], ['checked', 'Spot checked']].map(([s, l]) => `<button class="btn ${s === feed.spot ? 'sel' : ''}" data-spot="${s}">${l}</button>`).join('');
   view.innerHTML = head('Runtime · released automatically, no human gate yet', 'Artwork feed', '<span class="pill p-c">Live · refreshes every 10 s</span>') + `
   <div class="row between"><div class="row">${f}</div><label class="tog"><input type="checkbox" id="ftest" ${feed.test ? 'checked' : ''}> Show test entries</label></div>
   <section class="cards">${d.rows.map((r) => `<article class="card" style="padding:0;cursor:pointer" data-go="#/art/${esc(r.id)}">
     ${r.result ? `<img class="art" src="${safeUrl(r.result)}" alt="" loading="lazy" style="border-radius:12px 12px 0 0">` : `<div class="art ph" style="border-radius:12px 12px 0 0">${r.status === 'failed' ? 'No result' : 'Generating'}</div>`}
     <div style="padding:12px;display:flex;flex-direction:column;gap:6px"><div class="row between"><strong style="color:var(--ink)">${esc(r.name)}</strong>${pill(r.status, r.detail)}</div>
-    <div class="muted" style="font-size:12px">${esc(r.title)} · ${when(r.created_at)}${r.seconds ? ' · ' + dur(r.seconds) : ''}${testTag(r)}</div></div></article>`).join('') || '<p class="muted">No artwork yet.</p>'}</section>`;
+    <div class="muted" style="font-size:12px">${esc(r.title)} · ${when(r.created_at)}${r.seconds ? ' · ' + dur(r.seconds) : ''}${testTag(r)}</div>${r.status === 'succeeded' ? (r.spot_checked_at ? '<div class="muted" style="font-size:12px">Spot checked</div>' : '<span class="pill p-a">Not spot checked</span>') : ''}</div></article>`).join('') || '<p class="muted">No artwork here.</p>'}</section>`;
   retryImages();
-  view.querySelectorAll('[data-st]').forEach((b) => b.onclick = () => { feed.status = b.dataset.st; artworkFeed().catch(fail); });
+  view.querySelectorAll('[data-st]').forEach((b) => b.onclick = () => { feed.status = b.dataset.st; feed.spot = ''; artworkFeed().catch(fail); });
+  view.querySelectorAll('[data-spot]').forEach((b) => b.onclick = () => { feed.spot = b.dataset.spot; feed.status = ''; artworkFeed().catch(fail); });
   $('#ftest').onchange = (e) => { feed.test = e.target.checked; artworkFeed().catch(fail); };
   view.querySelectorAll('[data-go]').forEach((c) => c.onclick = () => location.hash = c.dataset.go);
   timer = setTimeout(() => artworkFeed().catch(fail), 10000);

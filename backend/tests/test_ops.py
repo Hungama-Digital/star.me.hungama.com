@@ -141,3 +141,44 @@ def test_video_page_shows_the_character_sheet(tmp_path, monkeypatch) -> None:  #
     assert client.get(f"{page}/image/closeup", headers=OFFICE).status_code == 404
     client.cookies.clear()
     assert client.get(f"{page}/image/sheet", headers=OFFICE).status_code == 401
+
+
+def test_artwork_spot_check_filter_and_takedown_regenerates(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Product 24/11/2026 answer 1: daily spot check of released artwork;
+    Take down hides it at once and generates a new one on the same job."""
+    from starme.models import ArtworkSwap
+
+    queued: list[str] = []
+    monkeypatch.setattr("starme.jobs.enqueue_artwork_swap", queued.append)
+    with SessionLocal() as session:
+        row = ArtworkSwap(
+            tester_reference="spot-user",
+            source_image_url="https://cdn.example/selfie.png",
+            shell_id="camouflage-001",
+            artwork_url="https://cdn.example/art.png",
+            status="succeeded",
+            result_url="https://cdn.example/out.png",
+        )
+        session.add(row)
+        session.commit()
+        swap_id = row.id
+
+    def spot(value: str) -> list[str]:
+        rows = client.get(f"/ops/api/entries?spot={value}", headers=OFFICE).json()["rows"]
+        return [r["id"] for r in rows]
+
+    assert swap_id in spot("unchecked") and swap_id not in spot("checked")
+    checked = client.post(f"/ops/api/artwork/{swap_id}/spot-check", headers=OFFICE, json={})
+    assert checked.status_code == 200
+    assert checked.json()["spot_checked_by"] == "qc@hungama.com"
+    assert swap_id in spot("checked") and swap_id not in spot("unchecked")
+
+    down = client.post(f"/ops/api/artwork/{swap_id}/takedown", headers=OFFICE, json={"note": "x"})
+    assert down.status_code == 200
+    body = down.json()
+    assert body["status"] == "queued" and body["result"] is None
+    assert queued == [swap_id]
+    again = client.post(f"/ops/api/artwork/{swap_id}/takedown", headers=OFFICE, json={})
+    assert again.status_code == 409 and queued == [swap_id]

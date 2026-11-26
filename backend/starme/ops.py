@@ -134,6 +134,8 @@ def _artwork_row(row: ArtworkSwap) -> dict[str, object]:
         "created_at": _iso(row.created_at),
         "updated_at": _iso(row.updated_at),
         "seconds": _seconds(row.created_at, row.completed_at),
+        "spot_checked_at": _iso(row.spot_checked_at),
+        "spot_checked_by": row.spot_checked_by,
     }
 
 
@@ -237,6 +239,7 @@ def entries(
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
     test: bool = False,
+    spot: Literal["checked", "unchecked"] | None = None,
 ) -> dict[str, object]:
     like = f"%{q.strip()}%" if q and q.strip() else None
     order_q = select(Order).join(Order.consent).options(selectinload(Order.consent))
@@ -246,6 +249,13 @@ def entries(
     if not test:
         order_q = order_q.where(Order.is_test.is_(False))
         swap_q = swap_q.where(ArtworkSwap.is_test.is_(False))
+    if spot:
+        # Only released artwork needs a spot check; videos have their own QC.
+        checked = ArtworkSwap.spot_checked_at.is_not(None)
+        swap_q = swap_q.where(
+            ArtworkSwap.status == SUCCEEDED, checked if spot == "checked" else ~checked
+        )
+        kind = "artwork"
     if state:
         order_q = order_q.where(Order.status == state)
         swap_q = swap_q.where(ArtworkSwap.status == state)
@@ -488,28 +498,54 @@ class Takedown(BaseModel):
     note: str = Field(default="", max_length=2000)
 
 
-@api.post("/api/artwork/{swap_id}/takedown")
-def takedown(
-    swap_id: str, body: Takedown, session: SessionDep, user: ReviewerDep
-) -> dict[str, object]:
+def _released(session: Session, swap_id: str) -> ArtworkSwap:
     row = session.get(ArtworkSwap, swap_id)
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Artwork not found")
     if row.status != SUCCEEDED:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Artwork is {row.status}, not released")
-    # FAILED is a state the App already handles; the reason says why.
-    row.status = FAILED
-    row.failure_reason = f"Taken down in QC. {body.note}".strip()
+    return row
+
+
+@api.post("/api/artwork/{swap_id}/spot-check")
+def spot_check(swap_id: str, session: SessionDep, user: ReviewerDep) -> dict[str, object]:
+    row = _released(session, swap_id)
+    if row.spot_checked_at is None:
+        row.spot_checked_at = datetime.now(UTC)
+        row.spot_checked_by = user.email
+        audit(session, "artwork.spot_checked", user.email, "artwork", row.id, actor_type="ops")
+        session.commit()
+    return artwork(swap_id, session)
+
+
+@api.post("/api/artwork/{swap_id}/takedown")
+def takedown(
+    swap_id: str, body: Takedown, session: SessionDep, user: ReviewerDep
+) -> dict[str, object]:
+    """Hidden at once, a new one generated (Product, 24/11/2026). The same job
+    id is re-run, so the App's next poll sees it generating, then the new one."""
+    from starme.jobs import enqueue_artwork_swap
+
+    row = _released(session, swap_id)
+    row.status = QUEUED
+    row.result_object_key = row.result_url = None
+    row.landscape_object_key = row.landscape_url = None
+    row.character_object_key = row.character_url = None
+    row.failure_reason = row.completed_at = None
+    row.spot_checked_at = datetime.now(UTC)
+    row.spot_checked_by = user.email
     audit(
         session,
         "artwork.taken_down",
         user.email,
         "artwork",
         row.id,
-        {"note": body.note} if body.note else None,
+        {"outcome": "regenerating", **({"note": body.note} if body.note else {})},
         actor_type="ops",
     )
     session.commit()
+    enqueue_artwork_swap(row.id)
+    session.expire_all()
     return artwork(swap_id, session)
 
 
